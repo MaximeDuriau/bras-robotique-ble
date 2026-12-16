@@ -1,0 +1,18 @@
+# Fins de ligne normalisées dans le dépôt, converties selon le système à l'extraction
+* text=auto
+
+# Scripts qui doivent garder des fins de ligne Unix (CI Linux)
+*.sh   text eol=lf
+*.py   text eol=lf
+*.yml  text eol=lf
+*.yaml text eol=lf
+
+# Fichiers binaires : jamais de conversion ni de diff texte
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.pdf  binary
+*.sr   binary
+*.elf  binary
+*.bin  binary

@@ -1,0 +1,56 @@
+# ============================================================
+#  Contrôleur moteur connecté BLE — fichiers ignorés par Git
+# ============================================================
+
+# --- Sorties de compilation (tous les projets) ---------------
+Debug/
+Release/
+build/
+*.o
+*.d
+*.su
+*.cyclo
+*.elf
+*.axf
+*.hex
+*.bin
+*.srec
+*.map
+*.list
+*.lst
+
+# --- Eclipse (e² studio et STM32CubeIDE sont basés dessus) ---
+# Espace de travail, si jamais il est créé dans le dépôt
+.metadata/
+RemoteSystemsTempFiles/
+# Configurations de débogage : elles contiennent des chemins locaux
+*.launch
+
+# --- Code généré par les outils de configuration -------------
+# Choix : il est VERSIONNÉ, pour que les projets compilent sans
+# régénération (sur un autre PC ou en intégration continue).
+# Pour l'exclure, décommenter les lignes voulues :
+#
+# FSP (RA4E2) — régénérable depuis configuration.xml
+# firmware/ra4e2/**/ra/
+# firmware/ra4e2/**/ra_gen/
+# firmware/ra4e2/**/ra_cfg/
+#
+# STM32Cube (WB09KE) — régénérable depuis le fichier .ioc
+# firmware/wb09ke/**/Drivers/
+# firmware/wb09ke/**/Middlewares/
+
+# --- Tests unitaires -----------------------------------------
+tests/build/
+
+# --- Python (scripts de tracé) -------------------------------
+__pycache__/
+*.pyc
+.venv/
+
+# --- Système et éditeurs -------------------------------------
+Thumbs.db
+desktop.ini
+.DS_Store
+*.swp
+*~
