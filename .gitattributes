@@ -7,6 +7,10 @@
 *.yml  text eol=lf
 *.yaml text eol=lf
 
+# Scripts Windows
+*.cmd  text eol=crlf
+*.ps1  text eol=crlf
+
 # Fichiers binaires : jamais de conversion ni de diff texte
 *.png  binary
 *.jpg  binary
@@ -15,4 +19,5 @@
 *.pdf  binary
 *.sr   binary
 *.elf  binary
+*.a    binary
 *.bin  binary

@@ -1,0 +1,328 @@
+/* Le bras occupe toute la fenêtre, les panneaux flottent au-dessus. Tout est gris tant que
+   tout va bien : la couleur est réservée au bras (orange), à la cible (bleu), aux axes,
+   à l'état et aux alertes. --fond doit rester égal au « fond » des palettes de vue3d.js. */
+:root {
+  color-scheme: light;
+  --fond: #d5dadb; --plan: #f8f9f9; --creux: #e7ebeb; --touche: #ffffff; --survol: #eef1f1;
+  --encre: #182022; --doux: #566265; --trait: #d3d9da; --fort: #1f282a; --sur-fort: #fff;
+  --cible: #1766c2; --alerte-fond: #ffd27a; --danger: #b81d14; --stop: #d0271b; --bras: #e4570f;
+  --mouvement: #1766c2; --manuel: #f2c230; --sur-manuel: #1b2020;
+  --axe-x: #c22f26; --axe-y: #23763a; --axe-z: #2a5bc8;
+  --ombre: 0 1px 2px rgb(20 35 40 / 0.1), 0 10px 28px rgb(20 35 40 / 0.13);
+  --relief: 0 1px 2px rgb(20 35 40 / 0.1);
+  --r-carte: 14px; --r-touche: 9px; --ecart: 12px; --panneau: 396px;
+}
+:root[data-theme="sombre"] {
+  color-scheme: dark;
+  --fond: #15191b; --plan: #212729; --creux: #181d1f; --touche: #2e3639; --survol: #394346;
+  --encre: #eef2f2; --doux: #a3afb2; --trait: #363f42; --fort: #eef2f2; --sur-fort: #182022;
+  --cible: #7cb8ff; --alerte-fond: #6b4a08; --danger: #ff8379; --bras: #ff7a33;
+  --axe-x: #ff7b70; --axe-y: #5cc977; --axe-z: #82a9ff;
+  --ombre: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px rgb(0 0 0 / 0.34);
+  --relief: 0 1px 2px rgb(0 0 0 / 0.3), inset 0 1px rgb(255 255 255 / 0.05);
+}
+
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) var(--panneau);
+  background: var(--fond);
+  color: var(--encre);
+  font: 14px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+}
+h1, h2, p, dl, dd, ol, ul { margin: 0; padding: 0; }
+ol, ul { list-style: none; }
+h1, h2, .etat, .identite strong, .onglets button, #btn-stop, output, .pose dd, .valeur { font-family: Bahnschrift, "Segoe UI", sans-serif; }
+h2 { font-size: 15px; font-weight: 600; margin: 18px 0 8px; }
+.page > h2:first-child { margin-top: 4px; }
+output, .pose dd, .valeur, .mesure, input[type="number"] { font-variant-numeric: tabular-nums; }
+
+button {
+  font: inherit; font-weight: 600; color: var(--encre);
+  min-height: 36px; padding: 5px 15px;
+  background: var(--touche); border: 1px solid var(--trait); border-radius: var(--r-touche);
+  box-shadow: var(--relief); cursor: pointer;
+  transition: background-color 0.12s, border-color 0.12s, color 0.12s;
+}
+button:hover:not(:disabled) { background: var(--survol); }
+button:active:not(:disabled) { background: var(--creux); box-shadow: none; }
+button:disabled { opacity: 0.42; cursor: not-allowed; }
+button.fort { background: var(--fort); border-color: var(--fort); color: var(--sur-fort); }
+button.fort:is(:hover, :active):not(:disabled) { background: color-mix(in srgb, var(--fort) 86%, var(--plan)); }
+button.discret { background: none; border-color: transparent; box-shadow: none; font-weight: 400; }
+button.discret:hover:not(:disabled) { background: var(--survol); }
+:focus-visible { outline: 2px solid var(--cible); outline-offset: 2px; }
+.rang { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.aide { color: var(--doux); font-size: 13px; margin: 8px 0; }
+
+/* --- Barre du haut --- */
+body { padding: var(--ecart); gap: var(--ecart); }
+header, aside, footer, .scene > :not(canvas) { position: relative; z-index: 1; }
+.carte, aside, footer { background: var(--plan); border-radius: var(--r-carte); box-shadow: var(--ombre); }
+header { grid-column: 1 / -1; display: flex; align-items: stretch; gap: var(--ecart); min-height: 64px; pointer-events: none; }
+header > * { pointer-events: auto; }
+.tete { display: flex; overflow: hidden; }
+.identite { display: grid; grid-template-columns: 38px auto; align-content: center; column-gap: 12px; padding: 8px 20px 8px 13px; }
+.identite img { grid-row: span 2; width: 38px; height: 38px; }
+.identite strong { font-size: 18px; line-height: 1.15; align-self: end; }
+.identite span { font-size: 13px; color: var(--doux); }
+.etat {
+  display: grid; align-content: center; min-width: 236px; padding: 8px 20px;
+  background: var(--creux); transition: background-color 0.2s, color 0.2s;
+}
+.etat #etat { font-size: 21px; font-weight: 600; line-height: 1.15; }
+.etat #etat-detail { font: 13px/1.3 "Segoe UI Variable Text", "Segoe UI", sans-serif; }
+.etat[data-etat="3"], .etat[data-etat="5"] { background: #1766c2; color: #fff; }
+.etat[data-etat="4"] { background: var(--manuel); color: var(--sur-manuel); }
+.etat[data-etat="6"] { background: #b81d14; color: #fff; }
+.etat.fige { background: var(--alerte-fond); color: var(--encre); }
+.actions { display: flex; align-items: center; gap: 8px; margin-left: auto; padding: 0 12px; }
+[data-connexion="non"] :is(#btn-couple, #btn-home, #btn-deconnecter) { display: none; }
+#btn-stop {
+  display: grid; align-content: center; justify-items: center;
+  width: 172px; border: 0; border-radius: var(--r-carte);
+  background: var(--stop); color: #fff; font-size: 27px; font-weight: 700; line-height: 1;
+  box-shadow: inset 0 1px rgb(255 255 255 / 0.25), inset 0 -3px rgb(0 0 0 / 0.2), var(--ombre);
+}
+#btn-stop:hover:not(:disabled) { background: #df3528; }
+#btn-stop:active:not(:disabled) { background: #97140c; box-shadow: inset 0 3px 8px rgb(0 0 0 / 0.35); }
+#btn-stop:disabled { background: var(--plan); color: var(--doux); opacity: 1; box-shadow: var(--ombre); }
+kbd { font: 12px "Segoe UI", sans-serif; opacity: 0.9; margin-top: 4px; }
+
+/* --- Vue 3D --- */
+main { display: contents; } /* le panneau de commande descend jusqu'en bas, à côté des mesures */
+.scene { position: relative; grid-area: 2 / 1; }
+.scene canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
+#calque { touch-action: none; cursor: grab; }
+.scene > .pose { position: absolute; left: 10px; top: 8px; pointer-events: none; }
+.pose div { display: grid; grid-template-columns: 62px 74px auto; align-items: baseline; gap: 6px; }
+.pose dt, .pose dd:last-child { color: var(--doux); font: 13px "Segoe UI", sans-serif; }
+.pose dd { font-size: 25px; line-height: 1.24; text-align: right; }
+.pose .axe dt { font: 700 17px Bahnschrift, "Segoe UI", sans-serif; }
+.pose .axe:nth-child(1) dt { color: var(--axe-x); }
+.pose .axe:nth-child(2) dt { color: var(--axe-y); }
+.pose .axe:nth-child(3) dt { color: var(--axe-z); }
+.scene > .vues { position: absolute; left: 0; bottom: 0; display: flex; flex-wrap: wrap; gap: 2px; padding: 4px; border-radius: 12px; }
+.vues button { min-height: 30px; padding: 3px 12px; font-weight: 400; font-size: 13px; background: none; border-color: transparent; box-shadow: none; border-radius: 8px; }
+.vues #btn-effacer-trace { margin-left: 11px; position: relative; }
+.vues #btn-effacer-trace::before { content: ""; position: absolute; left: -7px; top: 5px; bottom: 5px; width: 1px; background: var(--trait); }
+.scene > .bandeau {
+  position: absolute; top: 0; right: 0; max-width: min(410px, 60%);
+  display: flex; align-items: center; gap: 14px; padding: 11px 12px 11px 17px; border-radius: var(--r-carte);
+}
+.bandeau button { flex: none; }
+.bandeau.grave { background: #b81d14; color: #fff; }
+.bandeau.grave button { background: #fff; border-color: #fff; color: #7c100a; }
+.scene > .accueil {
+  position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: min(480px, calc(100% - 24px));
+  padding: 24px 28px 26px;
+}
+.accueil h1 { font-size: 24px; font-weight: 600; line-height: 1.2; }
+.accueil p { margin-top: 4px; color: var(--doux); }
+.accueil div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.accueil .erreur { color: var(--danger); }
+.accueil .erreur:empty { display: none; }
+[data-connexion="non"] :is(.pose, .vues) { visibility: hidden; }
+
+/* --- Panneau de commande --- */
+aside { grid-area: 2 / 2 / 4 / 3; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.onglets { display: flex; padding: 0 10px; border-bottom: 1px solid var(--trait); }
+.onglets button {
+  position: relative; flex: auto; min-height: 50px; padding: 5px 6px; border: 0; border-radius: 0; background: none;
+  box-shadow: none; font-size: 15px; color: var(--doux);
+}
+.onglets button:hover:not(:disabled) { background: none; color: var(--encre); }
+.onglets button[aria-selected="true"] { color: var(--encre); }
+.onglets button[aria-selected="true"]::after {
+  content: ""; position: absolute; inset: auto 8px -1px; height: 3px; border-radius: 3px 3px 0 0; background: var(--bras);
+}
+.onglets button:focus-visible { outline-offset: -5px; border-radius: 10px; }
+.page { flex: 1; overflow-y: auto; padding: 14px 18px 18px; scrollbar-width: thin; }
+.choix { display: flex; background: var(--creux); border-radius: 11px; padding: 3px; margin-top: 4px; }
+.choix label {
+  position: relative; flex: 1; padding: 7px 4px; text-align: center; border-radius: 8px; cursor: pointer;
+  font-weight: 600; color: var(--doux); transition: background-color 0.12s, color 0.12s;
+}
+.choix label:hover { color: var(--encre); }
+.choix input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.choix label:has(:checked) { background: var(--touche); color: var(--encre); box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); }
+.choix label:has(:focus-visible) { outline: 2px solid var(--cible); }
+#p-position { padding-block: 6px; }
+#p-position h2 { margin: 10px 0 6px; }
+.depart { padding: 12px 18px 14px; border-top: 1px solid var(--trait); }
+.depart .rang { margin-top: 6px; }
+
+/* Manette de l'outil, vue de dessus depuis derrière le bras : quatre quarts de disque
+   tournés de 45° autour du centre, et une bascule pour la hauteur. */
+.croix {
+  --d: 212px; --q: calc(var(--d) / 2 - 2px);
+  display: grid; grid-template: var(--d) / var(--d) 108px; justify-content: space-evenly; margin: 16px 0 18px;
+}
+.jog { display: grid; place-content: center; padding: 0; touch-action: none; user-select: none; line-height: 1.15; }
+.jog .mot { display: grid; justify-items: center; }
+.jog b { font: 600 17px Bahnschrift, "Segoe UI", sans-serif; }
+.jog small { font-size: 12px; font-weight: 400; color: var(--doux); }
+.jog.actif, .jog.actif:is(:hover, :active):not(:disabled) { background: var(--manuel); border-color: #b48c0a; color: #1b2020; }
+.jog.actif small { color: #1b2020; }
+.croix [data-c^="x"], .croix [data-c^="y"] { grid-area: 1 / 1; width: var(--q); height: var(--q); min-height: 0; border-radius: 10px; rotate: 45deg; }
+.croix [data-c^="x"] .mot, .croix [data-c^="y"] .mot { rotate: -45deg; }
+.croix [data-c="x+"] { place-self: start; border-top-left-radius: 100%; transform-origin: calc(100% + 2px) calc(100% + 2px); }
+.croix [data-c="x-"] { place-self: end; border-bottom-right-radius: 100%; transform-origin: -2px -2px; }
+.croix [data-c="y+"] { place-self: end start; border-bottom-left-radius: 100%; transform-origin: calc(100% + 2px) -2px; }
+.croix [data-c="y-"] { place-self: start end; border-top-right-radius: 100%; transform-origin: -2px calc(100% + 2px); }
+.croix [data-c^="z"] { grid-area: 1 / 2; width: 100%; height: var(--q); }
+.croix [data-c="z+"] { align-self: start; border-radius: 30px 30px 10px 10px; }
+.croix [data-c="z-"] { align-self: end; border-radius: 10px 10px 30px 30px; }
+.croix i {
+  grid-area: 1 / 1; place-self: center; z-index: 1; display: grid; place-content: center; width: 58px; height: 58px;
+  border-radius: 50%; background: var(--plan); font: 13px "Segoe UI", sans-serif; color: var(--doux); pointer-events: none;
+}
+.croix i + i { grid-area: 1 / 2; width: 38px; height: 38px; }
+.lignes { display: grid; gap: 8px; margin-top: 12px; }
+.ligne-jog { display: grid; grid-template-columns: 54px 1fr 54px; gap: 10px; align-items: center; }
+.ligne-jog .jog { min-height: 44px; }
+.ligne-jog p { display: flex; justify-content: space-between; font-weight: 600; }
+.course { position: relative; height: 4px; margin-top: 7px; border-radius: 2px; background: var(--trait); }
+.course::after {
+  content: ""; position: absolute; left: var(--p, 50%); top: -4px; width: 4px; height: 12px; margin-left: -2px;
+  border-radius: 2px; background: var(--bras);
+}
+.course.pres::after { background: var(--danger); }
+
+/* --- Position visée --- */
+.champs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 10px; }
+.champs label, .reglage { font-size: 13px; color: var(--doux); }
+.champs span, .unite { display: flex; align-items: center; gap: 5px; color: var(--doux); }
+input[type="number"], input[type="text"] {
+  width: 100%; min-height: 32px; padding: 3px 7px; font: inherit; font-size: 15px; color: var(--encre);
+  background: var(--creux); border: 1px solid var(--trait); border-radius: 8px;
+}
+input[type="number"]:focus, input[type="text"]:focus { background: var(--touche); }
+input[type="number"] { appearance: textfield; }
+input[aria-invalid="true"] { border-color: var(--danger); outline-color: var(--danger); }
+/* --v : valeur du curseur, de 0 à 1, tenue à jour par app.js. La piste est remplie de --a à --b. */
+input[type="range"] {
+  --a: 0; --b: var(--v, 0); --plein: var(--encre);
+  appearance: none; width: 100%; margin: 0; height: 24px; background: none; border-radius: 8px; cursor: pointer;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 2px;
+  background: linear-gradient(90deg, var(--trait) calc(8px + (100% - 16px) * var(--a)), var(--plein) 0 calc(8px + (100% - 16px) * var(--b)), var(--trait) 0);
+}
+input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--trait); }
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%;
+  background: var(--plein); border: 3px solid var(--plan); outline: 1.5px solid var(--plein);
+}
+input[type="range"]:disabled { cursor: not-allowed; opacity: 0.45; }
+.articulation { display: grid; grid-template-columns: 82px 1fr 58px; gap: 10px; align-items: center; min-height: 29px; }
+.articulation div { position: relative; }
+/* Le trait bleu va de l'angle réel (repère orange) à l'angle visé : c'est le chemin à faire. */
+.articulation input[type="range"] { --a: min(var(--r, 0.5), var(--v, 0.5)); --b: max(var(--r, 0.5), var(--v, 0.5)); --plein: var(--cible); }
+.articulation .reel { position: absolute; left: calc(8px + (100% - 16px) * var(--r, 0.5)); top: 4px; width: 3px; height: 16px; margin-left: -1.5px; border-radius: 2px; background: var(--bras); pointer-events: none; }
+.articulation output, .ligne-curseur output { text-align: right; font-size: 16px; }
+.verdict { min-height: 20px; margin-top: 10px; font-size: 13px; color: var(--doux); }
+.verdict.non { color: var(--danger); }
+#btn-aller { min-width: 104px; background: var(--cible); border-color: var(--cible); color: #fff; }
+#btn-aller:is(:hover, :active):not(:disabled) { background: color-mix(in srgb, var(--cible) 86%, #000); }
+[data-theme="sombre"] #btn-aller { color: #10181f; }
+
+/* --- Programmes, réglages --- */
+.positions li { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--trait); }
+.positions .vide { display: block; color: var(--doux); font-size: 13px; border: 0; }
+.positions input { border-color: transparent; background: none; font-weight: 600; }
+.positions input:hover, .positions input:focus { border-color: var(--trait); background: var(--touche); }
+.reglage { display: grid; grid-template-columns: 1fr 122px; align-items: center; gap: 10px; min-height: 38px; }
+.reglage small { display: block; font-size: 12px; }
+.reglage b { font-weight: 600; font-size: 14px; color: var(--encre); }
+.unite input { width: 74px; text-align: right; }
+.infos { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; }
+.infos dt { color: var(--doux); }
+
+.commun { padding: 10px 18px 14px; border-top: 1px solid var(--trait); }
+.ligne-curseur { display: grid; grid-template-columns: 62px 1fr 52px; gap: 10px; align-items: center; min-height: 34px; }
+.ligne-curseur label { font-weight: 600; }
+.ligne-curseur .rang { grid-column: 2; margin: 0; }
+.ligne-curseur .rang button { flex: 1; }
+
+/* --- Bandeau du bas --- */
+footer { grid-area: 3 / 1; display: grid; grid-template-columns: minmax(0, 1.9fr) auto minmax(230px, 1fr); grid-template-rows: minmax(0, 1fr); height: 146px; overflow: hidden; }
+footer > div { padding: 13px 20px; }
+footer > div + div { box-shadow: -1px 0 var(--trait); }
+footer h2 { margin: 0 0 6px; font-size: 13px; color: var(--doux); }
+.mesures { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+.mesures div { display: flex; flex-direction: column; }
+.mesures h2 { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.valeur { font-size: 25px; line-height: 1.25; }
+.valeur small { font: 13px "Segoe UI", sans-serif; color: var(--doux); }
+.mesures svg { flex: 1; width: 100%; min-height: 0; overflow: visible; }
+.mesures path { fill: none; stroke: var(--encre); stroke-width: 1.75; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.mesures .aire { fill: var(--encre); fill-opacity: 0.09; stroke: none; }
+.mesures line { stroke: var(--danger); stroke-opacity: 0.55; stroke-width: 1; stroke-dasharray: 2 5; vector-effect: non-scaling-stroke; }
+.mesures .haut .valeur { color: var(--danger); }
+.servos ol { display: grid; grid-template-columns: repeat(2, auto); gap: 5px 16px; }
+.servos li { font-size: 13px; color: var(--doux); }
+.servos li::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 7px; border: 1.5px solid var(--doux); border-radius: 50%; }
+.servos li.ok { color: var(--encre); }
+.servos li.ok::before { background: var(--encre); border-color: var(--encre); }
+.servos li.muet { color: var(--danger); font-weight: 600; }
+.servos li.muet::before { border-color: var(--danger); }
+.journal { display: flex; flex-direction: column; }
+.journal ol { flex: 1; overflow-y: auto; font-size: 13px; scrollbar-width: thin; }
+.journal li { display: grid; grid-template-columns: 62px 1fr; padding: 1px 0; }
+.journal time { color: var(--doux); font-variant-numeric: tabular-nums; }
+.journal .erreur { color: var(--danger); }
+
+dialog { width: min(440px, calc(100% - 32px)); padding: 24px 28px; color: var(--encre); background: var(--plan); border: 0; border-radius: var(--r-carte); box-shadow: var(--ombre); }
+dialog::backdrop { background: rgb(0 0 0 / 0.45); }
+dialog h2 { margin: 0 0 6px; font-size: 20px; }
+dialog .rang { justify-content: flex-end; margin-top: 18px; }
+
+@media (max-width: 1240px) {
+  :root { --panneau: 364px; }
+  .croix { --d: 196px; grid-template-columns: var(--d) 100px; }
+  .etat { min-width: 190px; }
+  .jog b { font-size: 16px; }
+  #btn-theme { display: none; }
+  #btn-stop { width: 140px; }
+  footer { grid-template-columns: minmax(0, 1.7fr) minmax(220px, 1fr); }
+  .servos { display: none; }
+}
+@media (max-width: 900px) {
+  html, body { height: auto; }
+  body { display: flex; flex-direction: column; }
+  header { position: sticky; top: var(--ecart); z-index: 2; flex-wrap: wrap; }
+  .tete { flex: 1; }
+  .identite { display: none; }
+  .etat { flex: 1; min-width: 140px; }
+  .actions { order: 3; width: 100%; margin: 0; padding: 8px 12px; flex-wrap: wrap; }
+  [data-connexion="non"] .actions { display: none; }
+  #btn-stop { width: 120px; }
+  .scene { height: 56vh; }
+  .scene canvas { position: absolute; border-radius: var(--r-carte); }
+  .scene > .vues { left: 6px; bottom: 6px; }
+  .scene > .accueil { bottom: 12px; }
+  footer { height: auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  footer > div + div { box-shadow: 0 -1px var(--trait); }
+  .mesures { grid-template-columns: repeat(2, 1fr); }
+  .mesures svg { min-height: 36px; }
+  .journal ol { max-height: 180px; }
+}
+@media (max-height: 800px) and (min-width: 901px) {
+  /* Écran bas : tout se resserre un peu. */
+  :root { --panneau: 364px; }
+  header { min-height: 58px; }
+  footer { height: 112px; grid-template-columns: minmax(0, 1.7fr) minmax(200px, 1fr); }
+  footer > div { padding: 9px 18px; }
+  .servos { display: none; }
+  .croix { --d: 178px; grid-template-columns: var(--d) 100px; margin: 10px 0 12px; }
+  .croix i { width: 46px; height: 46px; }
+  .jog b { font-size: 15px; }
+  #p-position h2:first-of-type { display: none; }
+  .depart { padding-block: 8px 10px; }
+  .depart .verdict { margin-top: 6px; }
+  .commun { padding-block: 6px 8px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

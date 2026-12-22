@@ -1,0 +1,204 @@
+/**
+ * @file app.c
+ * @brief Programme de la WB09KE. Voir app.h.
+ */
+#include "app.h"
+
+#include <stdbool.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "affichage.h"
+#include "liaison_uart.h"
+#include "main.h"
+#include "passerelle.h"
+#include "pc.h"
+#include "pile_ble.h"
+#include "serie.h"
+#include "service.h"
+
+#define AFFICHAGE_MS  1000U
+#define CLIGNOTE_MS   500U
+#define ANTI_REBOND_MS 30U
+
+/* Codes d'état de la RA4E2 (doc 02 § 5). */
+#define ETAT_RELACHE  1U
+#define ETAT_MAINTIEN 2U
+#define ETAT_DEFAUT   6U
+
+#define PINCE_OUVERTE 1000
+
+typedef struct
+{
+    Button_TypeDef bouton;
+    bool brut;
+    bool appuye;
+    uint32_t t_change;
+} bouton_t;
+
+static serie_t serie;
+static passerelle_t passerelle;
+static service_t service;
+static bool ble_pret;
+static bouton_t boutons[] = {{B1, false, false, 0U}, {B2, false, false, 0U}, {B3, false, false, 0U}};
+
+/* @return true une fois par appui, quand le contact est stable. */
+static bool vient_d_etre_appuye(bouton_t *b, uint32_t maintenant)
+{
+    const bool lu = BSP_PB_GetState(b->bouton) != 0;
+    if (lu != b->brut)
+    {
+        b->brut = lu;
+        b->t_change = maintenant;
+    }
+    if ((b->brut == b->appuye) || ((maintenant - b->t_change) < ANTI_REBOND_MS))
+    {
+        return false;
+    }
+    b->appuye = b->brut;
+    return b->appuye;
+}
+
+static void commande_du_bouton(Button_TypeDef bouton)
+{
+    msg_commande_t cmd;
+    (void)memset(&cmd, 0, sizeof cmd);
+    const uint8_t etat = passerelle.articulaire.etat;
+    if (bouton == B3)
+    {
+        cmd.type = MSG_STOP;
+    }
+    else if (bouton == B2)
+    {
+        cmd.type = MSG_SET_GRIPPER;
+        cmd.u.ouverture = (passerelle.articulaire.pince < (PINCE_OUVERTE / 2)) ? PINCE_OUVERTE : 0;
+    }
+    else if (etat == ETAT_DEFAUT)
+    {
+        cmd.type = MSG_ACK_FAULT;
+    }
+    else
+    {
+        cmd.type = MSG_SET_MODE;
+        cmd.u.mode = (etat == ETAT_RELACHE) ? ETAT_MAINTIEN : ETAT_RELACHE;
+    }
+    if (!pas_commander(&passerelle, &cmd))
+    {
+        pc_ecrire("Commande refusée : RA4E2 injoignable ou file pleine\r\n");
+    }
+}
+
+static void afficher_ble(char *ligne, size_t taille)
+{
+    static uint32_t vus;
+    static bool etait_connecte;
+    const ble_etat_t *e = pile_ble_etat();
+    if (e->changements == vus)
+    {
+        return;
+    }
+    vus = e->changements;
+    if (e->connecte)
+    {
+        const unsigned intervalle = (unsigned)e->intervalle * 125U; /* centièmes de ms */
+        (void)snprintf(ligne, taille, "Bluetooth : client connecté, échange toutes les %u.%02u ms, coupure vue en %u ms%s\r\n",
+                       intervalle / 100U, intervalle % 100U, (unsigned)e->coupure * 10U,
+                       e->refuse ? " (nos réglages refusés)" : "");
+        pc_ecrire(ligne);
+    }
+    else if (etait_connecte)
+    {
+        (void)snprintf(ligne, taille, "Bluetooth : client parti (code 0x%02X), %lu notifications, %lu sautées\r\n",
+                       (unsigned)e->raison, (unsigned long)service.notifiees, (unsigned long)service.sautees);
+        pc_ecrire(ligne);
+    }
+    else
+    {
+        /* seule une erreur a changé */
+    }
+    etait_connecte = e->connecte;
+    if (e->erreur != 0U)
+    {
+        (void)snprintf(ligne, taille, "Bluetooth : dernière erreur 0x%02X à l'étape %u\r\n", (unsigned)e->erreur,
+                       (unsigned)e->etape);
+        pc_ecrire(ligne);
+    }
+}
+
+static void afficher(uint32_t maintenant)
+{
+    static uint32_t t_clignote;
+    static uint32_t t_etat;
+    static char ligne[AFF_LIGNE_MAX];
+    pas_resultat_t resultat;
+
+    while (pas_resultat(&passerelle, &resultat))
+    {
+        aff_resultat(ligne, sizeof ligne, &resultat);
+        pc_ecrire(ligne);
+    }
+    if ((maintenant - t_etat) >= AFFICHAGE_MS)
+    {
+        t_etat = maintenant;
+        aff_etat(ligne, sizeof ligne, &passerelle, &serie);
+        pc_ecrire(ligne);
+    }
+    afficher_ble(ligne, sizeof ligne);
+    if (service.connecte)
+    {
+        (void)BSP_LED_On(LED_BLUE);
+    }
+    else if ((maintenant - t_clignote) >= CLIGNOTE_MS)
+    {
+        t_clignote = maintenant;
+        (void)BSP_LED_Toggle(LED_BLUE);
+    }
+    (void)(passerelle.joignable ? BSP_LED_On(LED_GREEN) : BSP_LED_Off(LED_GREEN));
+    (void)((passerelle.joignable && (passerelle.articulaire.etat == ETAT_DEFAUT)) ? BSP_LED_On(LED_RED)
+                                                                              : BSP_LED_Off(LED_RED));
+}
+
+void app_demarrer(void)
+{
+    ser_init(&serie, SER_WB09KE);
+    pas_init(&passerelle);
+    srv_init(&service, &passerelle);
+    (void)HAL_UARTEx_EnableFifoMode(&hcom_uart[COM1]);
+    pc_ecrire("\r\nPasserelle WB09KE. B1 : couple, B2 : pince, B3 : STOP\r\n");
+    if (!liaison_uart_ouvrir(&serie))
+    {
+        Error_Handler();
+    }
+    /* Sans Bluetooth, la liaison avec la RA4E2 et les boutons continuent. */
+    ble_pret = pile_ble_demarrer(&service);
+    pc_ecrire(ble_pret ? "Bluetooth : prêt, nom " PILE_BLE_NOM "\r\n" : "Bluetooth : la pile n'a pas démarré\r\n");
+}
+
+void app_cycle(void)
+{
+    const uint32_t maintenant = HAL_GetTick();
+    paquet_t paquet;
+    while (ser_recevoir(&serie, &paquet))
+    {
+        pas_recu(&passerelle, &paquet, maintenant);
+        srv_recu(&service, &paquet);
+    }
+    if (ble_pret)
+    {
+        pile_ble_cycle(maintenant);
+    }
+    for (size_t i = 0U; i < (sizeof boutons / sizeof boutons[0]); i++)
+    {
+        if (vient_d_etre_appuye(&boutons[i], maintenant))
+        {
+            commande_du_bouton(boutons[i].bouton);
+        }
+    }
+    while (pas_prochain(&passerelle, maintenant, &paquet))
+    {
+        (void)ser_emettre(&serie, &paquet);
+    }
+    liaison_uart_envoyer();
+    afficher(maintenant);
+    pc_envoyer();
+}

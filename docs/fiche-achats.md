@@ -2,161 +2,122 @@
 
 | Version | Date |
 |---|---|
-| 0.1 | 16/12/2026 |
+| 0.2 | 18/12/2026 — bras robotique SO-ARM101 |
+| 0.1 | 16/12/2026 — moteur DC (abandonné) |
 
 Tu as déjà les deux cartes (**FPB-RA4E2** et **NUCLEO-WB09KE**). Voici tout le reste.
 
-> Les prix sont des **ordres de grandeur** : ils varient beaucoup selon le vendeur et le délai de livraison.
+> Les prix sont des **ordres de grandeur non vérifiés** : regarde les prix actuels avant de commander. Le bras et ses servos représentent l'essentiel du budget.
+
+> **Si tu as déjà acheté le matériel du moteur** (moteur à encodeur, DRV8871, INA219) : garde-le. L'analyseur logique sert encore. L'alimentation 12 V, en revanche, **ne doit pas** alimenter les servos 7,4 V choisis. Le reste pourra servir à un autre projet.
 
 ---
 
-## 1. Le panier en un coup d'œil
+## 1. Achat en deux étapes
+
+Le matériel s'achète en **deux fois**, pour limiter la dépense de départ :
+
+| Étape | Quand | Sert à | Budget indicatif |
+|---|---|---|---|
+| **1 — Banc de test** | Maintenant | Phases 0 et 1 : pilote du bus, cycle de commande, trajectoires synchronisées, machine à états, arrêt d'urgence, avec **2 servos posés sur la table** | **50 à 70 €** |
+| **2 — Bras complet** | Avant la phase 2 (cinématique) | Les 4 servos restants et la mécanique du SO-ARM101 | 80 à 150 € |
+
+> **Règle d'or** : les 2 servos de l'étape 1 seront **réutilisés dans le bras**. Ils doivent donc être exactement de la même référence que les 4 suivants (même tension, même rapport de réduction, voir § 2). Note la référence exacte à l'achat, pour racheter la même à l'étape 2.
+
+### Étape 1 — Banc de test (maintenant)
 
 | Priorité | Article | Qté | Prix indicatif | À chercher avec |
 |---|---|---|---|---|
-| 🔴 Indispensable | Moteur 12 V à réducteur avec encodeur | 1 | 12–18 € | `JGA25-370 12V encoder` |
-| 🔴 Indispensable | Module driver de moteur DRV8871 | 1 | 5–12 € | `DRV8871 module` |
-| 🔴 Indispensable | Module capteur de courant INA219 | 1 (2 conseillé) | 3–5 € | `INA219 module I2C` |
-| 🔴 Indispensable | Alimentation 12 V, 2 A minimum, jack 5,5 × 2,1 mm | 1 | 8–12 € | `alimentation 12V 2A jack 5.5x2.1` |
-| 🔴 Indispensable | Adaptateur jack femelle vers bornier à vis | 1 | 1–2 € | `DC jack femelle bornier 5.5x2.1` |
-| 🔴 Indispensable | Condensateurs électrolytiques 470 µF, 25 V ou plus | 1 (lot) | 1–3 € | `condensateur 470uF 25V` |
+| 🔴 Indispensable | Servo Feetech **STS3215M, 1:345, 7,4 V** | **2** | 30–40 € | `STS3215 1:345` |
+| 🔴 Indispensable | Carte d'adaptation de bus servos, avec entrée UART | 1 | 5–12 € | `Waveshare Bus Servo Adapter (A)` |
+| ✅ Achetée | Alimentation de laboratoire réglable, **réglée à 7,4 V**, 5 A minimum | 1 | 40–60 € | Voir § 2 |
+| 🔴 Indispensable | Bouton d'arrêt d'urgence coup de poing, contact NF | 1 | 5–10 € | `bouton arrêt d'urgence NC 22mm` |
+| 🔴 Indispensable | Condensateur 1000 µF (25 V ou plus) | 1 | 1–2 € | `condensateur 1000uF 25V` |
+| 🔴 Indispensable | Résistances 10 kΩ et 3,3 kΩ, condensateur 100 nF | 1 lot | 1–3 € | Souvent dans le kit Elegoo |
 | 🟠 Fortement conseillé | Analyseur logique 8 voies 24 MHz | 1 | 8–15 € | `logic analyzer 24MHz 8CH` |
-| 🟠 Si tu n'en as pas | Fer à souder + étain | 1 | 20–40 € | — |
-| 🟠 Si tu n'en as pas | Multimètre | 1 | 15–25 € | — |
-| 🟢 Optionnel | Support de moteur + moyeu + roue ou disque | 1 | 3–8 € | `JGA25 bracket`, `moyeu 4mm` |
-| 🟢 Optionnel | Connecteurs à levier (type Wago 221) | 5–10 | 3–6 € | `connecteur levier 221` |
-| 🟢 Optionnel | Planche de montage (bois ou plexi) | 1 | 0–5 € | — |
 
-**Budget** :
-- **Indispensable** : environ 30 à 50 €
-- **Avec l'analyseur logique** : environ 40 à 60 €
-- **Ajouter** le fer à souder et le multimètre si tu n'en as pas.
+L'alimentation, la carte d'adaptation et le bouton d'arrêt d'urgence servent aussi pour le bras complet : rien n'est perdu.
 
----
+**Astuce banc de test** : visse chaque servo sur une petite planche (ou fixe-le avec un serre-joint) et ajoute un bras de servo avec une marque, pour voir les angles. Pas besoin de pièces imprimées.
 
-## 2. Détail article par article
+### Étape 2 — Bras complet (avant la phase 2)
 
-### 🔴 Moteur JGA25-370 avec encodeur
+| Priorité | Article | Qté | Prix indicatif | À chercher avec |
+|---|---|---|---|---|
+| 🔴 Indispensable | Servos STS3215, **même référence** qu'à l'étape 1 | **4** | 60–80 € | Même référence |
+| 🔴 Indispensable | Pièces imprimées du SO-ARM101 suiveur (si tu n'imprimes pas toi-même) | 1 | 30–60 € | `SO-ARM101 3D printed parts` |
+| 🟠 Si absents | Serre-joints (fixation du bras à la table) | 2 | 5–10 € | — |
+| 🟢 Optionnel | Module INA226 + shunt 10 mΩ (mesure de courant, V4) | 1 | 4–8 € | `INA226 module` |
+| 🟢 Pour la démo | Feutres, gobelets en plastique, papier millimétré | — | 0–5 € | — |
 
-C'est la pièce la plus importante : elle fixe la vitesse maximale, le courant et la précision de la mesure.
+**Budget total** des deux étapes : environ **150 à 230 €**, à peine plus qu'en une fois.
 
-**Ce qu'il faut choisir**
-- Tension : **12 V**
-- **Avec encodeur** à effet Hall, 2 voies (A et B). L'annonce parle souvent de « Hall encoder » ou « AB phase ».
-- **Vitesse de sortie entre 150 et 300 tr/min** à 12 V (les vendeurs proposent plusieurs vitesses : prends celle qui s'en rapproche le plus).
-  - Trop lent (< 100 tr/min) : la régulation est peu visible sur la vidéo.
-  - Trop rapide (> 600 tr/min) : peu de couple, et l'arbre tourne trop vite pour le freiner proprement en test.
-
-**À vérifier sur l'annonce**
-- L'encodeur fonctionne en **3,3 V** (souvent indiqué « 3,3–5 V »). C'est important : en 3,3 V, ses sorties sont directement compatibles avec la RA4E2.
-- Le **câble** est fourni (6 fils : 2 pour le moteur, 4 pour l'encodeur).
-- **Note le rapport de réduction et le nombre d'impulsions par tour de l'encodeur** (souvent 11). Ces deux valeurs servent à calculer la vitesse (point ouvert PO-1).
-
-### 🔴 Module driver DRV8871
-
-Il commande le moteur dans les deux sens à partir de deux signaux PWM de la RA4E2.
-
-**Ce qu'il faut choisir**
-- Un module (*breakout*) DRV8871, avec bornier à vis pour le moteur et l'alimentation.
-- Le module Adafruit est une valeur sûre. Les clones génériques fonctionnent aussi.
-
-**À vérifier**
-- Tension moteur acceptée : 6,5 à 45 V (le 12 V est donc bien dans la plage).
-- La **valeur de la résistance de limitation de courant** (ILIM) montée sur le module : c'est elle qui fixe la protection matérielle (voir la doc 05 § 6).
-
-**Alternative** : un module Pololu à base de DRV8876 (plus cher, très bien documenté). Évite les vieux modules L298N : ils chauffent beaucoup et perdent environ 2 V.
-
-### 🔴 Module INA219
-
-Il mesure le courant et la tension du moteur, en I²C.
-
-**À vérifier** : la résistance de mesure (*shunt*) est de **0,1 Ω**, souvent marquée `R100` sur le module. Elle permet de mesurer jusqu'à environ 3,2 A.
-
-**Conseil** : prends-en 2. C'est très peu cher, et ça permet de continuer si tu en abîmes un.
-
-### 🔴 Alimentation 12 V
-
-- **12 V continu, 2 A minimum** (3 A si l'écart de prix est faible).
-- Jack 5,5 × 2,1 mm, **centre positif** (le cas le plus courant, mais vérifie le petit symbole sur l'étiquette).
-- Avec l'adaptateur jack femelle vers bornier à vis, tu branches proprement le `+` et le `−` sans couper le câble.
-
-### 🔴 Condensateur 470 µF
-
-- Électrolytique, **25 V minimum** (35 V c'est encore mieux) pour un circuit en 12 V.
-- Il se place au plus près du driver, entre `VM` et `GND`, pour absorber les pics de courant du moteur.
-- **Attention à la polarité** : la patte la plus courte et la bande blanche sur le boîtier marquent le `−`.
-- Il est vendu par lots : prends un petit lot ou un assortiment.
-
-### 🟠 Analyseur logique
-
-C'est l'outil qui fera passer le projet de « ça a l'air de marcher » à « j'ai mesuré que ça marche ». Il sert à :
-- vérifier que la boucle de régulation tourne bien toutes les 1 ms (EP-01, EP-02) ;
-- décoder les trames UART entre les deux cartes et les échanges I²C avec l'INA219 ;
-- obtenir des captures d'écran pour le portfolio.
-
-**À choisir** : un modèle « 8 voies 24 MHz » compatible **PulseView / sigrok** (logiciel gratuit).
-
-### 🟠 Fer à souder et multimètre
-
-- **Les modules INA219 et DRV8871 sont souvent livrés avec les barrettes de broches non soudées.** Sans fer à souder, tu ne pourras pas les brancher sur la plaque d'essai. Un fer de base avec un peu d'étain suffit.
-- **Le multimètre** sert à vérifier les tensions avant chaque mise sous tension, à mesurer le courant du moteur et à valider les mesures de l'INA219 (EF-03).
-
-### 🟢 Optionnel
-
-- **Support de moteur + moyeu + roue ou disque** : le moteur est fixé et la rotation se voit bien sur la vidéo. Vérifie le diamètre de l'arbre (souvent 4 mm avec un méplat).
-- **Connecteurs à levier** : plus fiables que la plaque d'essai pour les fils de puissance 12 V.
-- **Planche de montage** : tout fixer dessus (cartes, driver, moteur) donne un banc propre et beaucoup plus présentable en photo.
+> **Uniquement le bras « follower »** : les kits sont souvent vendus pour la **paire** maître + suiveur (12 servos). Le maître (*leader*) ne sert qu'à la téléopération, hors du périmètre : n'achète que les servos du suiveur.
 
 ---
 
-## 3. Ce que tu as sans doute déjà (kit Elegoo)
+## 2. Points à vérifier sur les annonces
 
-À vérifier dans ta boîte avant de commander :
+### Servos STS3215
 
-- Plaque d'essai (*breadboard*)
-- Fils Dupont mâle-mâle, mâle-femelle et femelle-femelle
-- Assortiment de résistances
-- Câbles USB : il faut un câble **de données** (pas seulement de charge) adapté au connecteur de **chaque** carte.
+- **Référence choisie** : **Feetech STS3215M, réduction 1:345**, la variante la plus puissante, recommandée pour les articulations porteuses et les bras suiveurs. Les 6 servos du bras doivent être **identiques**.
+- **Fiche du vendeur, à 7,4 V** : couple de blocage 19,5 kg·cm, 0,192 s/60° (environ 52 tr/min à vide), plage 6 à 7,4 V, courant à vide 150 mA, courant de blocage 2,5 A, température de fonctionnement -20 à +60 °C, 55 g.
+- **À éviter** : la variante 1:147, plus rapide mais trop faible (14,4 kg·cm) pour l'épaule et le coude.
+- **Câbles** : un câble 3 fils par servo pour le chaînage.
 
----
+### Alimentation
 
-## 4. Où acheter
+- **Choix retenu : alimentation de laboratoire réglable** (achetée le 18/12/2026), réglée à **7,4 V**. La limitation de courant protège pendant la mise au point : environ 3 A sur le banc de 2 servos, 5 A avec le bras complet. Liaison vers la carte d'adaptation par son bornier à vis, ou par un câble vers un jack 5,5 × 2,1 mm.
+- **Avant chaque branchement du bus** : vérifier la tension affichée. Un bouton tourné par erreur vers 12 V détruit les servos. Verrouiller les boutons si l'alimentation le permet.
+- **Pas de 5 V** : sous le minimum de 6 V de la fiche, même si certains kits l'utilisent. **Jamais de 12 V** : ça détruirait les servos.
+- **Pourquoi 5 A** : un servo bloqué tire 2,5 A. Sur le banc, 2 servos bloqués en même temps tirent 5 A. Avec le bras complet, les 6 servos ne bloquent jamais tous à la fois.
 
-| Type de boutique | Avantages | Inconvénients | Idéal pour |
-|---|---|---|---|
-| AliExpress et équivalents | Le moins cher | 1 à 3 semaines de livraison, qualité variable | Moteur, INA219, analyseur logique, condensateurs |
-| Amazon | Livraison rapide | Plus cher, annonces parfois floues | Alimentation, fer à souder, multimètre |
-| Boutique française d'électronique | Rapide, fiable, bon conseil | Choix plus limité | Modules de marque (Adafruit, Pololu) |
-| Distributeur professionnel (Mouser, Farnell, DigiKey) | Pièces d'origine garanties | Port payant pour les petites commandes | Si tu regroupes une commande plus grosse |
+### Carte d'adaptation
 
-**Stratégie conseillée** :
-- **Commande tout de suite les articles qui viennent de loin** (moteur, INA219, analyseur), puisque ce sont les plus longs à arriver.
-- Pendant l'attente, tu peux avancer sur le code `firmware/common/` et ses tests, qui n'ont besoin d'aucune carte (plan de développement, phase 0).
+- Elle doit avoir une **entrée UART** (broches TX / RX) en plus de l'USB : c'est par là que la RA4E2 se branchera. L'USB servira au réglage initial des servos depuis le PC.
+- Niveaux logiques côté UART : 3,3 V attendus (à vérifier dans sa documentation).
+- Sa tension d'entrée doit correspondre à celle des servos.
 
----
+### Pièces imprimées
 
-## 5. À la réception : premiers contrôles
-
-1. **Noter les références exactes** du moteur (rapport de réduction, impulsions par tour de l'encodeur, courant nominal), puis fermer le point ouvert **PO-1** dans le cahier des charges.
-2. **Moteur seul** : le brancher directement sur le 12 V quelques secondes. Il doit tourner, puis tourner dans l'autre sens si tu inverses les deux fils.
-3. **Courant à vide** : le mesurer au multimètre (en série) et le noter.
-4. **Encodeur** : l'alimenter en 3,3 V, tourner l'arbre à la main et vérifier (multimètre ou analyseur) que les voies A et B passent bien entre 0 et 3,3 V.
-5. **Souder** les barrettes de broches des modules.
-6. **INA219** : faire un scan du bus I²C depuis la RA4E2. Le module doit répondre à l'adresse `0x40` (adresse par défaut).
-7. **Analyseur logique** : installer PulseView et le tester sur un signal connu, par exemple la LED qui clignote.
+- Vérifier que le lot correspond au **SO-ARM101** (et pas au SO-ARM100, aux pièces légèrement différentes) et qu'il contient le bras **suiveur** complet, pince comprise.
+- Si tu imprimes toi-même : PLA, réglages donnés dans le dépôt officiel. Un fablab peut aider.
 
 ---
 
-## 6. Liste à cocher
+## 3. Où acheter
 
-- [ ] Moteur JGA25-370 12 V avec encodeur (150–300 tr/min)
-- [ ] Module DRV8871
-- [ ] Module INA219 (×2)
-- [ ] Alimentation 12 V 2 A, jack 5,5 × 2,1 mm
-- [ ] Adaptateur jack femelle vers bornier
-- [ ] Condensateurs 470 µF, 25 V ou plus
-- [ ] Analyseur logique 8 voies 24 MHz
-- [ ] Fer à souder + étain (si besoin)
-- [ ] Multimètre (si besoin)
-- [ ] Support + moyeu + roue (optionnel)
-- [ ] Connecteurs à levier (optionnel)
+| Source | Pour quoi | Remarques |
+|---|---|---|
+| Revendeurs officiels du projet (Seeed Studio, Waveshare…) | Kits servos, pièces imprimées, carte d'adaptation | Kits cohérents, documentation à jour |
+| AliExpress | Servos, carte d'adaptation, bouton d'urgence | Moins cher, livraison plus longue, vérifier la réduction 1:345 et la tension 7,4 V |
+| Amazon, revendeurs d'électronique | Bouton d'urgence, condensateurs, serre-joints | Livraison rapide |
+| Fablab local | Impression des pièces | Souvent peu coûteux |
+
+---
+
+## 4. Contrôles à la réception
+
+1. Compter : les servos (2 à l'étape 1, 4 à l'étape 2), **tous de la même référence**, les câbles, la visserie, les pièces.
+2. Lire la référence et la tension sur chaque servo, et les comparer à l'alimentation.
+3. Avant de monter le bras : brancher **un servo à la fois** sur la carte d'adaptation en USB, et vérifier qu'il répond au PING (outil `tools/servo-setup/`, ou logiciel Feetech). Attribuer son ID (1 à 6) et le noter sur le servo.
+4. Faire tourner chaque servo de quelques degrés à vide : pas de bruit anormal ni de point dur.
+5. Seulement ensuite : monter le bras en suivant les instructions du dépôt SO-ARM101.
+
+---
+
+## 5. Liste de contrôle
+
+**Étape 1**
+- [ ] 2 × STS3215M 1:345, 7,4 V (vendeur et référence exacte : ________________ )
+- [ ] Carte d'adaptation avec entrée UART
+- [x] Alimentation de laboratoire réglable (7,4 V, 5 A minimum)
+- [ ] Bouton d'arrêt d'urgence NF
+- [ ] Condensateur 1000 µF, résistances 10 kΩ et 3,3 kΩ, condensateur 100 nF
+- [ ] Analyseur logique
+
+**Étape 2**
+- [ ] 4 × STS3215, même référence qu'à l'étape 1
+- [ ] Pièces imprimées (achetées ou imprimées)
+- [ ] Serre-joints
+- [ ] (Option) Module INA226

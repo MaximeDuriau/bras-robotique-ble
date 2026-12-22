@@ -1,0 +1,94 @@
+# Projet e² studio de la FPB-RA4E2 (`bras_ra4e2`)
+
+FSP 6.7.0, GCC ARM 15.3, FreeRTOS. Le projet est complet : on l'importe, on compile, on flashe.
+
+Les servos ne sont pas nécessaires. Un **faux bras** ([demo/bras_simule.h](demo/bras_simule.h)) prend leur place. Tu le pilotes depuis le PC avec la **console**, ou un **scénario** ([demo/scenario.h](demo/scenario.h)) joue le rôle du téléphone.
+
+## Importer, compiler, flasher
+
+1. Dans e² studio : **File → Import… → General → Existing Projects into Workspace → Next**.
+2. **Select root directory** : choisis `firmware/ra4e2`. Le projet `bras_ra4e2` apparaît coché.
+3. **Ne coche pas** « Copy projects into workspace » : le projet doit rester dans le dépôt, sinon le dossier lié `common` est perdu. Clique sur **Finish**.
+4. Sélectionne `bras_ra4e2`, puis **Project → Build Project**. Attendu : `0 errors, 0 warnings`.
+5. Branche la carte, puis **Run → Debug Configurations… → Renesas GDB Hardware Debugging → bras_ra4e2 Debug_Flat → Debug**.
+6. Le programme s'arrête au démarrage, puis dans `main` : clique sur **Resume** (F8) à chaque arrêt.
+
+Le fichier `.launch` n'est pas versionné. S'il manque, crée la configuration en double-cliquant sur « Renesas GDB Hardware Debugging » (débogueur J-Link ARM, cible R7FA4E2B9).
+
+## Ce qu'on doit voir
+
+- **LED1** clignote à 1 Hz : la supervision tourne.
+- **LED2** reste éteinte, sauf en cas de défaut. Avec `demo on`, elle s'allume environ une demi-seconde à chaque tour : le scénario bloque le faux bras, la supervision détecte la collision, puis le défaut est acquitté.
+
+## Piloter le bras depuis le PC
+
+Programme lancé (F8), double-clique sur `tools/console/console.cmd`. Rien à installer : il utilise la bibliothèque J-Link d'e² studio et le câble USB de débogage.
+
+Premier essai :
+
+```
+maintien
+aller 30 50 -90 20 45
+etat
+ligne 310 179 24 -20 45
+jog z 20 2
+repos
+```
+
+Provoquer un défaut, puis en sortir :
+
+```
+bloquer on
+aller 30 50 -90 20 45
+bloquer off
+acquitter
+```
+
+Essayer le watchdog (ES-09) : `geler` bloque une tâche pour de bon, comme un vrai bug. La carte doit redémarrer seule en 0,2 s environ, puis afficher « Dernier démarrage : watchdog ».
+
+```
+geler commande
+etat
+acquitter
+```
+
+Fais aussi l'essai avec `geler supervision`, `geler mesures` et `geler liaison`.
+
+Essayer la liaison série sans la WB09KE : relie **D0 et D1** par un fil. La carte reçoit alors ses propres messages. Commande `liaison`, deux fois à quelques secondes d'écart :
+
+- « trames envoyées » augmente d'environ 25 par seconde ;
+- « trames reçues » et « échos » suivent, à une ou deux trames près ;
+- toutes les erreurs restent à 0.
+
+Sans le fil, « trames reçues » n'augmente plus.
+
+`aide` donne toutes les commandes, `stats` les mesures ci-dessous, `demo on` relance le scénario automatique et `quitter` ferme le terminal. Une seule ligne depuis un script : `console.cmd -Commande "etat"`.
+
+Avec le vrai bras, garde la main sur l'arrêt d'urgence : fermer le terminal n'arrête pas un mouvement déjà lancé.
+
+## Lire les mesures
+
+Dans la console : `demo on`, attends une minute, puis `stats`. Sinon, au débogueur : clique sur **Suspend**, puis ajoute `g_app_stats` dans la vue **Expressions** (Window → Show View → Expressions).
+
+| Champ | Attendu |
+|---|---|
+| `ik_max_us` | < 200 (EP-05) |
+| `ik_echecs`, `refus` | 0 |
+| `periode_min_us`, `periode_max_us` | 10 000 ± 100 (EP-01, EP-02) |
+| `verrou_max_us` | Attente du verrou par `commande` : < 100 (EP-02) |
+| `liaison_verrou_max_us` | Durée où la liaison garde le verrou : < 100 |
+| `liaison_max_us` | Environ 2 500 : calcul d'une ligne droite, hors du verrou |
+| `watchdog_ecart_max_ms` | ≤ 60 (la carte redémarre à 167) |
+| `cause_reset` | 0 mise sous tension, 1 watchdog, 2 logiciel ou débogueur, 3 bouton reset, 255 inconnue |
+| `tours`, `collisions` | Augmentent ensemble, à un près |
+| `pile_libre` | Mots jamais utilisés (commande, supervision, mesures, liaison, console) : garder plus de 50 |
+
+Une pause au débogueur fausse `periode_max_us` et `verrou_max_us` ensuite : relis les valeurs au **premier** arrêt, ou relance le programme.
+
+## Contenu
+
+- `app/` : tâches FreeRTOS, port série, watchdog. `src/` : point d'entrée appelé par FSP.
+- `demo/`, `taches/`, `liaison/`, `robot/`, `safety/`, `servo/` et `../common/` : C pur, testé sur PC.
+- `ra/`, `ra_gen/`, `ra_cfg/`, `script/` : générés par FSP depuis `configuration.xml`. Ne pas les modifier à la main.
+
+Un nouveau dossier de sources doit être ajouté au projet : clic droit → Properties → C/C++ General → Paths and Symbols, onglets **Includes** et **Source Location**.

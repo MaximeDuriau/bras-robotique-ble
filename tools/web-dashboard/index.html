@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pilotage du bras</title>
+  <link rel="icon" href="icone.svg">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body data-connexion="non">
+  <header>
+    <div class="tete carte">
+    <div class="identite">
+      <img src="icone.svg" alt="">
+      <strong>Bras robotique</strong>
+      <span id="lien">Non connecté</span>
+    </div>
+    <div class="etat" id="bloc-etat" role="status">
+      <span id="etat">Hors ligne</span>
+      <span id="etat-detail"></span>
+    </div>
+    </div>
+    <div class="actions carte">
+      <button id="btn-couple" type="button">Activer le couple</button>
+      <button id="btn-home" type="button">Position de repos</button>
+      <button id="btn-deconnecter" type="button" class="discret">Déconnecter</button>
+      <button id="btn-theme" type="button" class="discret">Thème sombre</button>
+    </div>
+    <button id="btn-stop" type="button" disabled title="Arrêt contrôlé : le bras ralentit, puis tient sa position. Ce n'est pas un arrêt d'urgence.">STOP<kbd>Échap</kbd></button>
+  </header>
+
+  <main>
+    <section class="scene" aria-label="Vue 3D du bras">
+      <canvas id="vue3d"></canvas>
+      <canvas id="calque" aria-label="Vue 3D : glisser pour tourner, molette pour zoomer"></canvas>
+
+      <dl class="pose" id="pose">
+        <div class="axe"><dt>x</dt><dd id="m-x">–</dd><dd>mm</dd></div>
+        <div class="axe"><dt>y</dt><dd id="m-y">–</dd><dd>mm</dd></div>
+        <div class="axe"><dt>z</dt><dd id="m-z">–</dd><dd>mm</dd></div>
+        <div><dt>Tangage</dt><dd id="m-tangage">–</dd><dd>°</dd></div>
+        <div><dt>Roulis</dt><dd id="m-roulis">–</dd><dd>°</dd></div>
+      </dl>
+
+      <div class="vues carte" role="group" aria-label="Point de vue">
+        <button type="button" data-vue="libre">3/4</button>
+        <button type="button" data-vue="face">Face</button>
+        <button type="button" data-vue="cote">Côté</button>
+        <button type="button" data-vue="dessus">Dessus</button>
+        <button type="button" id="btn-effacer-trace">Effacer la trace</button>
+      </div>
+
+      <div class="bandeau carte" id="bandeau" role="alert" hidden>
+        <p id="bandeau-texte"></p>
+        <button type="button" id="bandeau-action" class="fort"></button>
+      </div>
+
+      <div class="accueil carte" id="accueil">
+        <h1>Aucun bras connecté</h1>
+        <p>Allume la Nucleo, puis choisis <b>ArmCtrl</b> dans la fenêtre qui s'ouvre.</p>
+        <div>
+          <button id="btn-bluetooth" type="button" class="fort">Connecter en Bluetooth</button>
+          <button id="btn-simulation" type="button">Essayer en simulation</button>
+        </div>
+        <p id="accueil-erreur" class="erreur" role="alert"></p>
+      </div>
+    </section>
+
+    <aside>
+      <div class="onglets" role="tablist" aria-label="Commandes">
+        <button type="button" role="tab" id="t-manuel" aria-controls="p-manuel" aria-selected="true">Manuel</button>
+        <button type="button" role="tab" id="t-position" aria-controls="p-position" aria-selected="false" tabindex="-1">Position</button>
+        <button type="button" role="tab" id="t-programmes" aria-controls="p-programmes" aria-selected="false" tabindex="-1">Programmes</button>
+        <button type="button" role="tab" id="t-reglages" aria-controls="p-reglages" aria-selected="false" tabindex="-1">Réglages</button>
+      </div>
+
+      <div class="page" role="tabpanel" id="p-manuel" aria-labelledby="t-manuel">
+        <div class="choix" role="radiogroup" aria-label="Ce que l'on déplace">
+          <label><input type="radio" name="repere" value="1" checked>L'outil</label>
+          <label><input type="radio" name="repere" value="0">Une articulation</label>
+        </div>
+        <p class="aide">Garde appuyé pour bouger, relâche pour arrêter.</p>
+        <div id="jog-outil">
+          <div class="croix" id="croix"></div>
+          <div class="lignes" id="jog-angles"></div>
+          <p class="aide">Clavier : flèches (x, y), Page préc. et suiv. (z).</p>
+        </div>
+        <div class="lignes" id="jog-articulations" hidden></div>
+      </div>
+
+      <div class="page" role="tabpanel" id="p-position" aria-labelledby="t-position" hidden>
+        <p class="aide">Tire la poignée 3D ou règle ici, puis « Aller ».</p>
+        <h2>Outil</h2>
+        <div class="champs" id="champs-pose"></div>
+        <h2>Articulations</h2>
+        <div id="articulations"></div>
+      </div>
+
+      <div class="page" role="tabpanel" id="p-programmes" aria-labelledby="t-programmes" hidden>
+        <h2>Programmes dans le bras</h2>
+        <div class="choix" id="programmes" role="radiogroup" aria-label="Programme"></div>
+        <p id="programme-etat" class="aide"></p>
+        <div class="rang">
+          <button type="button" id="btn-seq-rejouer" class="fort">Lire</button>
+          <button type="button" id="btn-seq-boucler">Lire en boucle</button>
+        </div>
+        <div class="rang">
+          <button type="button" id="btn-seq-ajouter">Ajouter la position du bras</button>
+          <button type="button" id="btn-seq-vider">Vider</button>
+          <button type="button" id="btn-seq-sauver">Sauvegarder</button>
+        </div>
+        <h2>Positions gardées sur ce PC</h2>
+        <ul id="positions" class="positions"></ul>
+        <div class="rang"><button type="button" id="btn-garder-mesure">Garder la position du bras</button></div>
+      </div>
+
+      <div class="page" role="tabpanel" id="p-reglages" aria-labelledby="t-reglages" hidden>
+        <h2>Limites du bras</h2>
+        <form id="reglages" novalidate>
+          <div id="champs-reglages"></div>
+          <p id="reglages-etat" class="verdict" role="status"></p>
+          <div class="rang">
+            <button type="submit" class="fort" id="btn-appliquer">Appliquer</button>
+            <button type="button" id="btn-relire">Relire</button>
+            <button type="button" id="btn-sauver-params">Garder après extinction</button>
+          </div>
+        </form>
+        <h2>Cartes</h2>
+        <dl class="infos" id="infos"></dl>
+        <section id="simulation" hidden>
+          <h2>Simulation d'incidents</h2>
+          <div class="rang">
+            <button type="button" id="btn-collision">Collision</button>
+            <button type="button" id="btn-arret-urgence">Enfoncer l'arrêt d'urgence</button>
+          </div>
+        </section>
+      </div>
+
+      <div class="depart" id="depart" hidden>
+        <div class="choix" role="radiogroup" aria-label="Trajet">
+          <label><input type="radio" name="trajet" value="0" checked>Au plus court</label>
+          <label><input type="radio" name="trajet" value="1">En ligne droite</label>
+        </div>
+        <p id="verdict" class="verdict" role="status"></p>
+        <div class="rang">
+          <button type="button" id="btn-aller" class="fort">Aller</button>
+          <button type="button" id="btn-annuler-cible" title="Remettre la cible sur le bras">Annuler</button>
+          <button type="button" id="btn-garder" title="Garder la position visée sur ce PC">Garder</button>
+        </div>
+      </div>
+
+      <div class="commun" id="commun">
+        <div class="ligne-curseur">
+          <label for="vitesse">Vitesse</label>
+          <input id="vitesse" type="range" min="10" max="100" step="10" value="50">
+          <output id="vitesse-valeur" for="vitesse">50 %</output>
+        </div>
+        <div class="ligne-curseur" id="ligne-pince">
+          <label for="pince">Pince</label>
+          <input id="pince" type="range" min="0" max="100" step="1" value="0">
+          <output id="pince-valeur" for="pince">0 %</output>
+          <div class="rang" id="rang-pince">
+            <button type="button" id="btn-pince-fermer">Fermer</button>
+            <button type="button" id="btn-pince-ouvrir">Ouvrir</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <footer>
+    <div class="mesures" id="mesures"></div>
+    <div class="servos">
+      <h2>Servos</h2>
+      <ol id="servos"></ol>
+    </div>
+    <div class="journal">
+      <h2>Journal</h2>
+      <ol id="journal" tabindex="0" aria-label="Journal"></ol>
+    </div>
+  </footer>
+
+  <dialog id="dialogue">
+    <form method="dialog">
+      <h2 id="dialogue-titre"></h2>
+      <p id="dialogue-texte"></p>
+      <div class="rang">
+        <button value="non" autofocus>Annuler</button>
+        <button value="oui" class="fort" id="dialogue-oui"></button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

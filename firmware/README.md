@@ -2,11 +2,14 @@
 
 | Dossier | Contenu | Outils |
 |---|---|---|
-| `common/` | Code partagé par les deux cartes : protocole (messages, COBS, CRC-16). C11 pur, sans aucune dépendance matérielle, testé sur PC. | N'importe quel compilateur C |
-| `ra4e2/` | Projet de la FPB-RA4E2 : régulation, mesures, sécurité, FreeRTOS. | e² studio + FSP |
-| `wb09ke/` | Projet de la NUCLEO-WB09KE : passerelle BLE ⇄ UART. | STM32CubeIDE + STM32CubeWB0 |
+| `common/` | Code partagé par les deux cartes : protocole (couche trame, messages, COBS, CRC-16, tampons série). C11 pur, sans aucune dépendance matérielle, testé sur PC. | N'importe quel compilateur C |
+| `ra4e2/` | Projet de la FPB-RA4E2 : bus servos, trajectoires, cinématique, sécurité, FreeRTOS. `ra4e2/servo/` contient déjà les trames Feetech (`feetech_frame`), les transactions avec les servos (`servo_bus`), les conversions angle ⇄ pas (`servo_conv`) et la table des registres du STS3215 ; `ra4e2/safety/` la détection des défauts (`defauts`) et la machine à états (`machine_etat`) ; `ra4e2/robot/` les trajectoires articulaires synchronisées et l'arrêt contrôlé (`trajectoire`), les butées logicielles (`butees`), la cinématique directe et inverse (`cinematique`) la ligne droite cartésienne (`ligne`), le pilotage manuel (`jog`), l'enregistrement et le rejeu des séquences (`sequence`) et l'acceptation et l'exécution des commandes de mouvement (`planification`) ; `ra4e2/taches/` la logique du cycle de commande de 10 ms (`commande`), qui fait avancer mouvement, jog ou rejeu et décide consignes et couple, et celle du cycle de supervision de 20 ms (`supervision`) : défauts, machine à états, liaison muette, watchdog ; `ra4e2/liaison/` le traitement des commandes reçues de la WB09KE (`dispatcher`) et la télémétrie qui lui est envoyée (`telemetrie`). Tout est testé sur PC. | e² studio + FSP |
+| `wb09ke/` | Projet de la NUCLEO-WB09KE : passerelle BLE ⇄ UART. Liaison série essayée, Bluetooth écrit mais pas encore essayé ([README](wb09ke/README.md)). | STM32CubeIDE + STM32CubeWB0 |
 
 ## Créer les projets
+
+- **RA4E2 : c'est fait.** Le projet e² studio est dans `ra4e2/` : voir [comment l'importer et le lancer](ra4e2/README.md). 
+- **WB09KE : c'est fait aussi**, dans `wb09ke/`. Les règles ci-dessous ont été suivies.
 
 - Crée chaque projet **directement** dans `ra4e2/` ou `wb09ke/` : à la création, décoche « Use default location » et choisis le dossier.
 - Ajoute `common/` aux deux projets comme **dossier lié** (*linked folder*), plus un chemin d'include, avec un **chemin relatif** (`PROJECT_LOC/..`). On évite ainsi toute copie, et le projet compile sur n'importe quel PC.
@@ -15,5 +18,5 @@
 
 - C11, types à taille fixe (`uint8_t`, `int16_t`…).
 - Aucune allocation dynamique après l'initialisation, pas de récursion.
-- La logique (PID, machine à états, défauts, protocole) n'appelle jamais FSP ni HAL, pour rester testable sur PC.
+- La logique (trames servos, trajectoires, cinématique, machine à états, défauts, protocole) n'appelle jamais FSP ni HAL, pour rester testable sur PC.
 - Sérialisation explicite des trames, sans copier une `struct` dans un buffer.

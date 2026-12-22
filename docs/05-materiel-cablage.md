@@ -2,130 +2,127 @@
 
 | Version | Date | Statut |
 |---|---|---|
-| 0.1 | 16/12/2026 | Brouillon — broches à définir (PO-2) |
+| 0.2 | 18/12/2026 | Brouillon — bras robotique, broches à définir (PO-2) |
+| 0.1 | 16/12/2026 | Moteur DC (abandonné) |
 
 ## 1. Liste du matériel
 
-| # | Article | Qté | Statut | Prix indicatif | Remarques |
-|---|---|---|---|---|---|
-| 1 | FPB-RA4E2 | 1 | Possédé | — | |
-| 2 | NUCLEO-WB09KE | 1 | Possédé | — | |
-| 3 | Moteur DC 12 V à réducteur avec encodeur à effet Hall (type JGA25-370) | 1 | À acheter | 12–18 € | Vitesse de sortie conseillée : 200 à 300 tr/min (PO-1). Vérifier que l'encodeur fonctionne en 3,3 V |
-| 4 | Module driver DRV8871 | 1 | À acheter | 5–10 € | Pont en H 6,5–45 V, limitation de courant réglée par une résistance (ILIM) |
-| 5 | Module INA219 (shunt 0,1 Ω) | 1 | À acheter | 3–5 € | Courant jusqu'à ±3,2 A, tension jusqu'à 26 V, en I²C |
-| 6 | Alimentation 12 V, 2 A, jack 5,5 × 2,1 mm | 1 | À acheter | 8–12 € | |
-| 7 | Adaptateur jack femelle vers bornier à vis | 1 | À acheter | 1–2 € | |
-| 8 | Condensateur électrolytique 470 µF / 25 V | 1 | À acheter | < 1 € | Au plus près du driver, entre VM et GND |
-| 9 | Plaque d'essai + fils Dupont | — | Sans doute dans le kit Elegoo | — | |
-| 10 | Analyseur logique 8 voies 24 MHz (compatible PulseView / sigrok) | 1 | À acheter, **fortement recommandé** | 8–15 € | Mesure de la boucle 1 kHz, décodage UART et I²C |
-| 11 | Support moteur + disque ou roue sur l'arbre | 1 | Optionnel | 3–5 € | Pour bien voir la rotation sur la vidéo |
+| Élément | Qté | Rôle | Remarques |
+|---|---|---|---|
+| FPB-RA4E2 | 1 | Contrôleur | Déjà en ta possession |
+| NUCLEO-WB09KE | 1 | Passerelle BLE | Déjà en ta possession |
+| Bras SO-ARM101 « follower » : pièces imprimées + visserie | 1 | Mécanique | Kit imprimé ou impression maison (PLA) |
+| Servos Feetech STS3215 | 6 | Actionneurs | **STS3215M, réduction 1:345, 6 à 7,4 V** : toutes identiques (2 à l'étape 1, 4 à l'étape 2) |
+| Carte d'adaptation de bus servos (half-duplex) | 1 | Relie un UART au bus | Souvent fournie dans le kit ; sinon Waveshare *Bus Servo Adapter (A)* (PO-6) |
+| Alimentation des servos | 1 | Puissance | Alimentation de laboratoire réglable, **réglée à 7,4 V**, limitation de courant à 3 A (banc) puis 5 A (bras) (voir § 2) |
+| Bouton d'arrêt d'urgence « coup de poing », contact normalement fermé | 1 | ES-10 | Calibre en courant continu supérieur au courant de l'alimentation |
+| Condensateur électrolytique 1000 µF, tension ≥ 1,5 × alimentation | 1 | Absorbe les appels de courant des servos | Au plus près de la carte d'adaptation |
+| Résistances 10 kΩ et 3,3 kΩ + condensateur 100 nF | 1 de chaque | Diviseur pour mesurer la tension servos | § 5 |
+| Serre-joints | 2 | Fixer le bras à la table | Souvent fournis dans le kit |
+| Analyseur logique 8 voies 24 MHz | 1 | Mesures, décodage des trames | Prévu dès le départ |
+| Module INA226 avec shunt de 10 mΩ | 1 | Mesure indépendante du courant total (option V4) | Facultatif : les servos rapportent déjà leur courant |
 
-**Total à acheter : environ 40 à 60 €.**
+Le détail pratique (quoi chercher, quoi vérifier, où acheter) est dans la [fiche d'achats](fiche-achats.md).
 
-Le détail pratique (mots-clés de recherche, points à vérifier sur les annonces, où acheter, contrôles à la réception) est dans la [fiche d'achats](fiche-achats.md).
+## 2. Alimentation
 
-## 2. Partie puissance
+```mermaid
+flowchart LR
+    PSU["Alimentation servos<br/>7,4 V, 5 A min"]
+    AU["Arrêt d'urgence<br/>contact NF"]
+    C["1000 µF"]
+    ADP["Carte d'adaptation<br/>V+ / GND / DATA"]
+    SRV["Servos 1 → 6<br/>(chaînés)"]
+    DIV["Diviseur 10 k / 3,3 k"]
+    RA["FPB-RA4E2<br/>(USB)"]
+    WB["NUCLEO-WB09KE<br/>(USB)"]
 
-- `+12 V` de l'alimentation → `VIN+` de l'INA219
-- `VIN−` de l'INA219 → `VM` du DRV8871 (l'INA219 mesure donc tout le courant du moteur)
-- `−12 V` de l'alimentation → `GND` du DRV8871 → **masse commune**
-- Condensateur 470 µF entre `VM` et `GND`, au plus près du DRV8871 (attention à la polarité)
-- `OUT1` / `OUT2` du DRV8871 → bornes du moteur
-
+    PSU --> AU --> ADP --> SRV
+    ADP --- C
+    AU --> DIV -->|"ADC"| RA
+    RA <-->|"TX / RX 1 Mbit/s"| ADP
+    RA <-->|"UART 115 200"| WB
 ```
- +12 V ──► INA219 (VIN+ → VIN−) ──► DRV8871 VM ──► OUT1 / OUT2 ──► Moteur
-                                        │
-                                  470 µF entre VM et GND
-                                        │
- −12 V ─────────────────────────► GND commun ◄── RA4E2, WB09KE, INA219, encodeur
-```
 
-**Commande du DRV8871** (deux entrées, pas de broche de sens séparée) :
+| Point | Règle |
+|---|---|
+| Tension | **7,4 V**. La plage des servos est de 6 à 7,4 V : **jamais 12 V** (destruction) ni 5 V (sous le minimum) |
+| Courant | **5 A minimum**. Un servo bloqué tire 2,5 A, à vide 150 mA. Sur le banc, 5 A couvre les 2 servos bloqués en même temps ; avec 6 servos, 5 A suffit en usage normal, car ils ne bloquent pas tous à la fois |
+| Arrêt d'urgence | En série sur le **+** de l'alimentation des servos, **avant** la carte d'adaptation. Il coupe la puissance sans passer par le logiciel |
+| Masses | Masse de l'alimentation servos, de la RA4E2 et de la WB09KE reliées |
+| Cartes | Alimentées par leur USB. Le bus servos n'alimente **jamais** les cartes |
 
-| IN1 | IN2 | Effet |
-|---|---|---|
-| PWM | 0 | Rotation dans un sens |
-| 0 | PWM | Rotation dans l'autre sens |
-| 0 | 0 | Roue libre (utilisé en ARRET et en DEFAUT) |
-| 1 | 1 | Frein |
+> En coupant l'alimentation des servos, l'arrêt d'urgence fait **retomber le bras**. C'est le comportement voulu pour un arrêt d'urgence : mieux vaut un bras posé qu'un bras qui continue. Travailler avec le bras au-dessus de la table, sans rien de fragile dessous.
 
-D'après sa datasheet, le DRV8871 passe en veille quand IN1 et IN2 restent à 0. Il faut vérifier son temps de réveil et en tenir compte au démarrage.
-
-Fréquence PWM visée : **20 kHz** (inaudible), à valider avec la datasheet du driver.
-
-## 3. Signaux de commande
+## 3. Signaux
 
 ### 3.1 FPB-RA4E2
 
-| Signal | Broche | Relié à | Fonction du MCU | Remarque |
+| Signal | Périphérique | Direction | Broche | Remarques |
 |---|---|---|---|---|
-| `PWM_IN1` | à définir | DRV8871 IN1 | Sortie GPT (GTIOCnA) | Même canal GPT que IN2 |
-| `PWM_IN2` | à définir | DRV8871 IN2 | Sortie GPT (GTIOCnB) | |
-| `ENC_A` | à définir | Encodeur, voie A | Entrée GPT (GTIOCmA), comptage de phase | Autre canal GPT que le PWM |
-| `ENC_B` | à définir | Encodeur, voie B | Entrée GPT (GTIOCmB) | |
-| `I2C_SCL` | à définir | INA219 SCL | I²C (IIC) | Résistances de tirage déjà sur le module |
-| `I2C_SDA` | à définir | INA219 SDA | I²C (IIC) | |
-| `LINK_TX` | à définir | WB09KE `LINK_RX` | SCI en UART (TXD) | |
-| `LINK_RX` | à définir | WB09KE `LINK_TX` | SCI en UART (RXD) | |
-| `DBG_LOOP` | à définir | Analyseur logique | GPIO | À 1 pendant le calcul de la boucle |
-| `3V3` | 3,3 V | VCC de l'encodeur et de l'INA219 | — | |
-| `GND` | GND | Masse commune | — | |
+| `BUS_TX` | SCI9 TXD | Sortie | P109 = D11 (prévu) | Vers la carte d'adaptation, 1 Mbit/s |
+| `BUS_RX` | SCI9 RXD | Entrée | P110 = D12 (prévu) | Depuis la carte d'adaptation |
+| `BUS_DIR` | GPIO | Sortie | À définir | **Seulement** avec un tampon 3 états fait maison (doc 07 § 1.1) |
+| `LINK_TX` | SCI0 TXD | Sortie | P411 = D1 | Vers RX de la WB09KE |
+| `LINK_RX` | SCI0 RXD | Entrée | P410 = D0 | Depuis TX de la WB09KE. Tirage interne activé : pas d'erreur quand rien n'est branché |
+| `V_SERVO` | ADC | Entrée analogique | À définir | Diviseur 10 k / 3,3 k (§ 5) |
+| `DBG_CYCLE` | GPIO | Sortie | À définir | À 1 pendant le cycle de commande (EP-01 à EP-03) |
+| `DBG_BUS` | GPIO | Sortie | À définir | À 1 pendant chaque échange sur le bus |
+| Console | SEGGER RTT, par l'USB de débogage : aucune broche ni UART | — | — | PO-3, réglé |
 
 ### 3.2 NUCLEO-WB09KE
 
-| Signal | Broche | Relié à | Fonction du MCU | Remarque |
+| Signal | Périphérique | Direction | Broche | Remarques |
 |---|---|---|---|---|
-| `LINK_TX` | à définir | RA4E2 `LINK_RX` | USART ou LPUART (TX) | |
-| `LINK_RX` | à définir | RA4E2 `LINK_TX` | USART ou LPUART (RX) | |
-| `DBG_EVT` | à définir | Analyseur logique | GPIO | Basculée à chaque écriture BLE reçue (mesure EP-05) |
-| Console | Port série virtuel du ST-LINK (USB) | PC | L'autre UART | À confirmer dans le manuel de la Nucleo |
-| `GND` | GND | Masse commune | — | |
+| `LINK_TX` | LPUART1 TX | Sortie | PB6 = D15 (CN6, trou marqué 10) | Vers `LINK_RX` (D0) de la RA4E2 |
+| `LINK_RX` | LPUART1 RX | Entrée | PB7 = D14 (CN6, trou marqué 9) | Depuis `LINK_TX` (D1) de la RA4E2. Tirage interne activé |
+| Affichage PC | USART1 | — | PA1 et PB0 | Port série USB du ST-LINK, 115 200 bauds |
+| Bouton d'appairage | Bouton utilisateur de la Nucleo | Entrée | Selon la carte | ESB-02 |
+| LED d'état | LED utilisateur | Sortie | Selon la carte | Advertising / connecté |
+
+Sur la Nucleo, **D0 et D1 ne sont pas reliées** au microcontrôleur d'origine (ponts SB29 et SB31 ouverts, UM3345 tableau 8). D14 et D15 le sont. GND : CN6, trou marqué 7.
 
 ## 4. Règles de câblage
 
-- **Ne jamais relier les sorties 3,3 V des deux cartes entre elles.** Chaque carte est alimentée par son propre USB ; seules les masses sont communes.
-- **Encodeur alimenté en 3,3 V** : ses sorties restent ainsi en 3,3 V, compatibles avec la RA4E2. S'il exige 5 V, vérifier si ses sorties sont à collecteur ouvert (il suffit alors de résistances de tirage vers 3,3 V). Sinon, ajouter des ponts diviseurs.
-- **Aucun fil 12 V près des broches des MCU.** Tout vérifier deux fois avant la première mise sous tension, et la faire si possible moteur débranché.
-- Fils du moteur courts et torsadés. Masses ramenées en un point unique, près du driver.
-- La masse de l'analyseur logique est reliée à la masse commune.
+- Fils d'alimentation des servos **courts et de bonne section** ; fils de signal à part.
+- Le câble entre la RA4E2 et la carte d'adaptation reste court (quelques dizaines de cm) : à 1 Mbit/s, les fronts doivent rester propres. Vérifier à l'analyseur logique.
+- Câbles du bras attachés le long des segments, avec assez de mou aux articulations pour **toute** leur course (vérifier à la main, bras relâché).
+- L'arrêt d'urgence est à portée de main, du côté où tu te tiens.
+- Vérifier les **niveaux logiques** de la carte d'adaptation avant de la brancher sur la RA4E2 (3,3 V attendus côté UART).
 
-## 5. Choisir les broches (pour fermer PO-2)
+## 5. Choix des broches et calculs
 
-1. Dans le manuel de la FPB-RA4E2, repérer les broches disponibles sur les connecteurs (format Arduino Uno et Pmod) et celles déjà utilisées par les LED, les boutons et le débogueur.
-2. Dans le configurateur FSP d'e² studio (onglet *Pins*), choisir :
-   - un canal GPT dont les sorties A **et** B sont accessibles, pour le PWM ;
-   - un autre canal GPT dont les entrées A et B sont accessibles, pour l'encodeur ;
-   - un canal SCI pour la liaison et un canal IIC pour l'INA219.
+**Méthode de choix des broches (PO-2)**
+1. Lister dans le manuel de la FPB-RA4E2 les SCI disponibles sur les connecteurs (Arduino, Pmod).
+2. En choisir deux : un pour le bus servos, un pour la liaison WB09KE. La console n'en utilise aucun (SEGGER RTT).
+3. Une entrée ADC libre pour `V_SERVO`, deux GPIO pour les signaux de debug.
+4. Reporter le choix dans le tableau du § 3 et dans la configuration FSP.
 
-   Le configurateur signale les conflits.
-3. Même démarche pour la Nucleo avec STM32CubeMX (intégré à STM32CubeIDE), en évitant les broches du ST-LINK, des LED, des boutons et de la radio.
-4. Remplir les tableaux du § 3.
+La RA4E2 n'a que **deux SCI** : SCI0 et SCI9, chacun avec 16 octets de tampon matériel. SCI0 sert à la liaison, SCI9 au bus servos. SCI0 sort aussi sur le Pmod 2 et SCI9 sur le Pmod 1 : ne rien brancher d'autre sur ces deux connecteurs. Broches confirmées par le manuel de la carte (R20UT5148, tableau 8 et figure 13) ; SCI0 essayé sur la carte.
 
-> Les deux cartes ont des connecteurs au format Arduino Uno. Une fois les broches fixées, on pourra dessiner un **shield sous KiCad** qui remplace les fils volants (bonus de la phase 4).
+**À vérifier avant de brancher le bus servos** : P109 (D11) est aussi reliée à la sonde de débogage par le pont E33, fermé d'origine (TDO, manuel § 4). Il faudra s'assurer que la sonde ne force pas cette ligne, sinon couper E33.
 
-## 6. Calculs de dimensionnement
+**Diviseur de tension `V_SERVO`**
 
-**Résolution de l'encodeur** (exemple à refaire avec le moteur réel) :
-- Encodeur de 11 impulsions par tour moteur, réducteur 1:34, décodage ×4 → `CPR = 11 × 4 × 34 = 1496` impulsions par tour de sortie.
-- À 200 tr/min : `1496 × 200 / 60 ≈ 5 000` impulsions par seconde, soit environ 5 par milliseconde et 50 sur la fenêtre de 10 ms.
-- Une impulsion de plus ou de moins sur 10 ms représente `60 000 / (1496 × 10) ≈ 4 tr/min`, soit 2 % à 200 tr/min. Le filtrage est donc nécessaire pour tenir EP-04. Sinon, il faudra une fenêtre plus longue ou une mesure de période.
+```
+V_adc = V_servo × 3,3 k / (10 k + 3,3 k) = V_servo × 0,248
+```
 
-**Calibration de l'INA219** :
-- Shunt de 0,1 Ω, pas de courant choisi de 100 µA.
-- Registre de calibration : `0,04096 / (100 µA × 0,1 Ω) = 4096`.
+| V_servo | V_adc |
+|---|---|
+| 2,2 V (seuil d'arrêt d'urgence) | 0,55 V |
+| 6,0 V (seuil de sous-tension) | 1,49 V |
+| 7,4 V (nominal) | 1,84 V |
+| 13,3 V (limite) | 3,30 V |
 
-**Seuil de surintensité** :
-- `I_MAX` (logiciel) doit être **inférieur** à la limite matérielle du DRV8871 (réglée par la résistance ILIM, souvent environ 2 A sur les modules courants). Sinon, le driver limite le courant avant que le logiciel ne voie le défaut.
-- Valeur à fixer d'après le courant nominal du moteur (PO-1), par exemple 1,5 A.
+L'entrée ADC garde une large marge, même en cas d'erreur d'alimentation. Le condensateur de 100 nF filtre les parasites des servos. Seuil d'arrêt d'urgence : V_servo < 30 % de la tension nominale, soit environ 2,2 V.
 
-## 7. Documents de référence à télécharger
+**Budget du bus** : voir la [doc 07 § 6](07-bus-servos.md#6-budget-temporel) (≈ 1,3 ms par cycle de 10 ms).
 
-À lister (liens, pas les PDF) dans `docs/references.md` :
+## 6. Documents de référence
 
-- **FPB-RA4E2** : manuel utilisateur de la carte (connecteurs, brochage, débogueur)
-- **RA4E2** : manuel matériel (GPT, SCI, IIC, watchdogs, flash)
-- **Renesas FSP** : documentation des pilotes `r_gpt`, `r_sci_uart`, `r_iic_master`, watchdog, flash
-- **NUCLEO-WB09KE** : manuel utilisateur de la carte
-- **STM32WB09** : datasheet et manuel de référence
-- **STM32CubeWB0** : exemples BLE
-- Datasheets du **DRV8871**, de l'**INA219** et du moteur
+- Manuel utilisateur de la FPB-RA4E2 et manuel matériel du RA4E2 (SCI : modes, calcul du débit, interruption `TEND`)
+- Manuel utilisateur de la NUCLEO-WB09KE (connecteurs, port série du ST-LINK)
+- Documentation Feetech STS3215 : table mémoire, protocole, courant de blocage
+- Dépôt SO-ARM100 / SO-ARM101 (TheRobotStudio) : nomenclature, modèle URDF, instructions de montage
+- Documentation de la carte d'adaptation (Waveshare *Bus Servo Adapter (A)* ou celle du kit)

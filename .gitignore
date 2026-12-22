@@ -1,5 +1,5 @@
 # ============================================================
-#  Contrôleur moteur connecté BLE — fichiers ignorés par Git
+#  Bras robotique connecté BLE — fichiers ignorés par Git
 # ============================================================
 
 # --- Sorties de compilation (tous les projets) ---------------
@@ -25,6 +25,14 @@ build/
 RemoteSystemsTempFiles/
 # Configurations de débogage : elles contiennent des chemins locaux
 *.launch
+
+# Régénérés par e² studio à chaque ouverture ou build
+.api_xml/
+.clangd
+.secure_azone
+.secure_rzone
+.secure_xml
+JLinkLog.log
 
 # --- Code généré par les outils de configuration -------------
 # Choix : il est VERSIONNÉ, pour que les projets compilent sans

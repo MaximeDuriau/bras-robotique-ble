@@ -2,13 +2,13 @@
 
 | Version | Date | Statut |
 |---|---|---|
-| 0.1 | 16/12/2026 | Brouillon |
+| 0.2 | 18/12/2026 | Brouillon — bras robotique |
 
 ## 1. Vue d'ensemble
 
 ```mermaid
 flowchart LR
-    TEL["Smartphone / PC<br/>nRF Connect, ST BLE Toolbox<br/>ou page Web Bluetooth"]
+    TEL["Smartphone / PC<br/>nRF Connect<br/>ou page Web Bluetooth 3D"]
 
     subgraph WB["NUCLEO-WB09KE"]
         GATT["Pile BLE ST<br/>service GATT"]
@@ -19,203 +19,250 @@ flowchart LR
     subgraph RA["FPB-RA4E2 — FreeRTOS"]
         L2["Liaison UART<br/>COBS + CRC-16"]
         SUP["Supervision<br/>machine à états, défauts"]
-        CTL["Régulation 1 kHz<br/>rampe + PID"]
-        SENS["Mesures<br/>courant, tension"]
+        PLAN["Planification<br/>cinématique, séquences"]
+        CMD["Cycle de commande 100 Hz<br/>trajectoire + bus servos"]
+        SENS["Mesures<br/>tension bus, arrêt d'urgence"]
     end
 
-    DRV["Driver DRV8871"]
-    MOT["Moteur DC 12 V"]
-    ENC["Encodeur A/B"]
-    INA["INA219"]
+    ADP["Carte d'adaptation<br/>half-duplex"]
+    SRV["6 × STS3215<br/>bras SO-ARM101"]
+    AU["Arrêt d'urgence<br/>(coupe l'alim servos)"]
 
     TEL <-->|BLE| GATT
     GATT <--> BR
     BR <--> L1
     L1 <-->|"UART 115 200 bauds"| L2
     L2 <--> SUP
-    SUP <--> CTL
+    SUP <--> PLAN
+    PLAN --> CMD
+    SUP <--> CMD
     SENS --> SUP
-    CTL -->|"PWM IN1 / IN2"| DRV
-    DRV --> MOT
-    MOT --- ENC
-    ENC -->|"comptage de phase (GPT)"| CTL
-    INA -->|I²C| SENS
+    CMD <-->|"UART 1 Mbit/s"| ADP
+    ADP <-->|"bus série half-duplex"| SRV
+    AU -.->|"alimentation"| SRV
+    AU -.->|"détection"| SENS
 ```
 
 ## 2. Répartition des responsabilités
 
 | Élément | Fait | Ne fait pas |
 |---|---|---|
-| **RA4E2** | Régulation, mesures, machine à états, détection de défauts, décision d'arrêt, stockage des paramètres | Aucune gestion radio |
-| **WB09KE** | BLE (advertising, connexion, GATT, appairage), traduction GATT ⇄ trames UART, surveillance de la présence de la RA4E2 | **Aucune décision sur le moteur** : elle transmet, la RA4E2 décide |
-| **Client BLE** | Envoi des commandes, affichage de la télémétrie | Aucune logique de sécurité (on ne fait pas confiance au client) |
+| **RA4E2** | Pilote du bus servos, trajectoires, cinématique, séquences, machine à états, détection de défauts, décision d'arrêt, stockage des paramètres | Aucune gestion radio |
+| **WB09KE** | BLE (advertising, connexion, GATT, appairage), traduction GATT ⇄ trames UART, surveillance de la présence de la RA4E2 | **Aucune décision sur le bras** : elle transmet, la RA4E2 décide |
+| **Servos STS3215** | Asservissement de position interne (leur propre PID), mesures (position, charge, tension, température), protections internes | Aucune coordination entre eux : c'est la RA4E2 qui synchronise |
+| **Client BLE** | Envoi des commandes, affichage | Aucune logique de sécurité (on ne fait pas confiance au client) |
 
 ## 3. Principes de conception
 
-1. **Une seule autorité** : seule la RA4E2 commande le moteur (ES-01). Si la WB09KE plante, le moteur s'arrête proprement.
-2. **Sûr par défaut** : l'absence d'information mène à l'arrêt. La WB09KE envoie un heartbeat toutes les 100 ms ; sans trame valide pendant 300 ms, la RA4E2 arrête le moteur en rampe.
-3. **Logique séparée du matériel** : les modules de logique (PID, rampe, machine à états, défauts, protocole) n'appellent jamais FSP ni HAL. Ils sont donc compilables et testables sur PC (EL-03). Les pilotes sont de fines couches derrière des fonctions simples (`motor_set_pwm()`, `encoder_get_count()`…).
-4. **Pas d'allocation dynamique** après l'initialisation. Les objets FreeRTOS sont créés statiquement (EL-06).
-5. **Un seul propriétaire par donnée** : chaque donnée est écrite par une seule tâche. Les autres la lisent par copie ou reçoivent des messages par file.
+1. **Une seule autorité** : seule la RA4E2 commande les servos (ES-01).
+2. **Sûr par défaut, mais sans faire tomber le bras** : l'absence d'information mène à l'arrêt **en tenant la position**. Le couple n'est jamais coupé automatiquement, sauf par l'arrêt d'urgence matériel (ES-10).
+3. **La RA4E2 calcule la trajectoire, les servos la suivent** : toutes les 10 ms, la RA4E2 envoie à chaque servo la position du point suivant de la trajectoire. Les rampes internes des servos sont désactivées (accélération = 0) pour que le mouvement soit entièrement maîtrisé par la RA4E2 ([doc 07 § 5](07-bus-servos.md#5-configuration-des-servos)).
+4. **Logique séparée du matériel** : trames servos, trajectoires, cinématique, machine à états, défauts et protocole n'appellent jamais FSP. Ils sont compilables et testables sur PC (EL-03). Le pilote du bus est une fine couche (`bus_transfer(tx, rx)`) que les tests remplacent par un faux bus.
+5. **Pas d'allocation dynamique** après l'initialisation. Les objets FreeRTOS sont créés statiquement (EL-06).
+6. **Un seul propriétaire par donnée** : chaque donnée est écrite par une seule tâche. Les autres la lisent par copie ou reçoivent des messages par file.
 
-## 4. Firmware RA4E2
+## 4. Logiciel de la RA4E2
 
-### 4.1 Couches logicielles
+### 4.1 Couches
 
 ```
-┌──────────────────────────────────────────────────────────────┐
-│ app/      supervision (machine à états), traitement des       │
-│           commandes, télémétrie, console                      │
-├──────────────────────────────────────────────────────────────┤
-│ Logique pure — compilée et testée sur PC                      │
-│   control/  rampe, PID avec anti-windup, estimation vitesse   │
-│   safety/   détection des défauts                             │
-│   common/   protocole : messages, COBS, CRC-16 (partagé WB)   │
-├──────────────────────────────────────────────────────────────┤
-│ bsp/      motor (GPT PWM), encoder (GPT comptage de phase),   │
-│           ina219 (I²C), link_uart (SCI), wdt, nvm (data       │
-│           flash), debug_pin                                   │
-├──────────────────────────────────────────────────────────────┤
-│ FSP (pilotes Renesas)              FreeRTOS                   │
-└──────────────────────────────────────────────────────────────┘
+app/        Tâches FreeRTOS, console, configuration
+robot/      Trajectoires, cinématique, séquences, butées           (testé sur PC)
+safety/     Machine à états, détection des défauts                  (testé sur PC)
+servo/      Trames Feetech, table des registres, conversions        (testé sur PC)
+common/     CRC-16, COBS, messages de la liaison WB09KE             (testé sur PC)
+demo/       Faux bras et scénario, à la place des servos et du téléphone  (testé sur PC)
+bsp/        Pilotes : bus servos (SCI 1 Mbit/s), liaison UART, ADC, GPIO, data flash
 ```
 
 ### 4.2 Tâches FreeRTOS
 
 | Tâche | Priorité | Déclenchement | Rôle |
 |---|---|---|---|
-| `control` | 5 (la plus haute) | Notification envoyée par l'interruption du timer GPT, toutes les 1 ms | Lire l'encodeur, estimer la vitesse, appliquer la rampe et le PID, écrire le PWM |
-| `supervision` | 4 | Toutes les 10 ms | Machine à états, détection des défauts, surveillance de la liaison, watchdog |
-| `sensors` | 3 | Toutes les 5 ms (200 Hz) | Lire l'INA219 (courant, tension) |
-| `comm` | 2 | Octets reçus (stream buffer rempli par l'interruption UART) ou toutes les 100 ms | Décoder les trames, exécuter les commandes, envoyer les ACK et la télémétrie |
-| `console` | 1 | Entrée sur la console | Commandes de debug, affichage |
+| `commande` | 6 (la plus haute) | Toutes les 10 ms, réveillée par une interruption GPT | Lit les 6 positions, contrôle l'écart de suivi, calcule le point suivant de la trajectoire, écrit les 6 consignes, lit le diagnostic d'un servo (à tour de rôle) |
+| `supervision` | 5 | Toutes les 20 ms | Machine à états, défauts, rafraîchissement du watchdog |
+| `liaison` | 4 | Octets UART reçus, et toutes les 50 ms | Trames de la WB09KE, ACK, télémétrie |
+| `planification` | 3 | Nouvelle commande de mouvement | Validation (butées, atteignabilité), cinématique inverse de la cible, préparation de la trajectoire |
+| `mesures` | 3 | Toutes les 20 ms | Tension de l'alimentation servos (ADC), donc détection de l'arrêt d'urgence |
+| `stockage` | 2 | Demande de sauvegarde | Écriture en data flash (peut bloquer quelques ms) |
+| `console` | 1 | Caractères reçus | Commandes de test, affichage |
 
-Les tailles de pile seront mesurées avec `uxTaskGetStackHighWaterMark()` puis fixées avec une marge.
+### 4.3 Cycle de commande (10 ms)
 
-**Watchdog (ES-08)** : chaque tâche signale qu'elle est vivante (bit dans un event group). La tâche `supervision` ne rafraîchit le watchdog matériel que si **toutes** les tâches se sont signalées. Une tâche bloquée provoque donc un reset.
+```
+t = 0       interruption GPT → réveil de `commande`, broche DBG_CYCLE à 1
+            SYNC_READ des positions (6 servos)                    ≈ 0,7 ms
+            contrôle de l'écart de suivi et des réponses manquantes
+            point suivant de la trajectoire (+ cinématique inverse si mouvement cartésien)
+            SYNC_WRITE des 6 consignes                            ≈ 0,3 ms
+            READ du diagnostic d'un servo (charge, tension, température)  ≈ 0,2 ms
+            broche DBG_CYCLE à 0
+t ≈ 1,5 ms  fin ; le reste du cycle est libre pour les autres tâches
+```
 
-### 4.3 Échanges entre tâches
+Chaque servo voit donc son diagnostic relu toutes les 60 ms (EF-02). Les durées sont estimées ([doc 07 § 6](07-bus-servos.md#6-budget-temporel)) et seront mesurées (EP-03).
 
-| Donnée | Producteur | Consommateurs | Mécanisme |
+### 4.4 Échanges entre tâches
+
+| De | Vers | Contenu | Mécanisme |
 |---|---|---|---|
-| Commandes (mode, consigne, PWM, paramètres) | `comm`, `console`, `supervision` | `control` | File (queue) de 4 éléments, lue sans attente au début de chaque cycle |
-| État de la régulation (consigne appliquée, vitesse, PWM) | `control` | `supervision`, `comm`, `console` | Copie dans une section critique courte (< 5 µs) |
-| Mesures (courant, tension, erreurs I²C) | `sensors` | `supervision`, `comm` | Copie dans une section critique courte |
-| État système + défauts | `supervision` | toutes | Copie dans une section critique courte |
+| `liaison`, `console` | `supervision` | Commandes (mode, mouvement, jog, séquence…) | File de messages |
+| `supervision` | `planification` | Commande de mouvement à valider | File |
+| `planification` | `commande` | Trajectoire prête (paramètres, pas de tableau de points) | Double tampon + notification |
 
-**Coupure d'urgence** : en cas de surintensité, `supervision` appelle directement `motor_emergency_off()`, sans passer par la file. Cette fonction est idempotente et utilisable depuis n'importe quelle tâche. Au cycle suivant, `control` voit l'état DÉFAUT et maintient le PWM à 0.
+**Acceptation d'un mouvement** (`robot/planification.c`). Une commande de mouvement (MOVE_JOINTS, MOVE_POSE, HOME) est vérifiée dans cet ordre :
+1. ses valeurs seules : butées, `type` → `HORS_LIMITES` ;
+2. l'état : la règle de la machine à états est appliquée sur une **copie** → `REFUSE_ETAT` ;
+3. la faisabilité depuis la position actuelle : durée, atteinte, trajet complet → `HORS_LIMITES` ou `HORS_ATTEINTE`.
 
-### 4.4 Cycle de régulation (toutes les 1 ms)
+La machine passe en MOUVEMENT seulement quand les trois étapes réussissent, et en même temps que la trajectoire est installée.
 
-1. Mettre la broche de test à 1 (mesure de la période et du temps de calcul, EP-01 et EP-02).
-2. Lire le compteur de l'encodeur et calculer l'écart avec le cycle précédent.
-3. **Estimer la vitesse** sur une fenêtre glissante de 10 ms, puis appliquer un filtre passe-bas du 1er ordre.
-   - À basse vitesse, il y a très peu d'impulsions par milliseconde : une mesure sur 1 ms serait trop grossière.
-   - Formule : `vitesse (tr/min) = impulsions_sur_fenêtre × 60 000 / (CPR × fenêtre_ms)`, avec `CPR` = impulsions par tour de sortie après décodage ×4.
-   - Si la résolution reste insuffisante à basse vitesse, on passera à une mesure de période (capture d'entrée).
-4. Appliquer la rampe à la consigne demandée.
-5. Calculer le PID : anti-windup par limitation de l'intégrale, sortie saturée à ±100 %.
-6. Écrire le rapport cyclique et le sens sur le driver.
-7. Publier l'état, puis remettre la broche de test à 0.
+Une version antérieure de ce tableau faisait accepter le mouvement par la supervision **avant** de vérifier l'atteinte. Un refus aurait alors laissé la machine en MOUVEMENT sans trajectoire. Par conséquent :
+- **Données partagées** : les deux tâches partagent la machine à états et le mouvement. La mise en œuvre sur cible devra protéger ces données ensemble, par exemple en faisant valider la commande par une seule tâche, sous un même verrou.
+- **Exécution** : à chaque cycle, `commande` fait avancer le mouvement. Il ralentit tant que l'état est ARRET_CONTROLE. Quand il est fini, l'appelant signale `me_arret_atteint`.
 
-Objectif de temps de calcul : **moins de 100 µs par cycle**, mesuré à l'analyseur logique.
+**Cycle de commande** (`taches/commande.c`, logique testée sur PC ; la tâche FreeRTOS fera la lecture et l'écriture sur le bus autour) :
+- **MOUVEMENT, MANUEL, ARRET_CONTROLE** : un seul mouvement avance, dans cet ordre de priorité : rejeu de séquence, puis `MOVE_*` ou `HOME`, puis jog. Quand il est fini, `me_arret_atteint` ramène en MAINTIEN, ou en DEFAUT si un défaut attendait l'arrêt. Sans mouvement actif, le bras est déjà arrêté : la machine n'est jamais bloquée en MOUVEMENT.
+- **Autres états** : plus aucun mouvement ne reste actif. Un mouvement interrompu par un défaut ne peut donc pas repartir.
+- **Couple coupé** (INIT, RELACHE, arrêt d'urgence) : la consigne suit la mesure, pour que rien ne saute quand le couple revient.
+- **Entrée en DEFAUT à arrêt immédiat** (§ 6) : consigne = position mesurée. La pince garde sa consigne, pour ne pas lâcher un objet tenu. Un défaut à arrêt contrôlé garde la position où le bras s'est arrêté.
+- **Couple** : 30 % en DEFAUT après une collision ou une surcharge, sinon 100 % ; la pince est limitée à `couple_max_pince`.
+- **Écart de suivi** : la mesure est comparée à la consigne écrite au cycle précédent, celle que les servos essayaient d'atteindre.
+
+**Cycle de supervision** (`taches/supervision.c`, 20 ms, logique testée sur PC) :
+1. **Détection des défauts** (§ 6) à partir des écarts de la tâche commande, du dernier diagnostic de chaque servo et de la tension lue par l'ADC. La température est la plus haute des 6 servos, pince comprise ; la charge ne compte que pour les articulations 1 à 5.
+2. **Machine à états** : défauts présents, homme mort.
+3. **Liaison muette depuis 300 ms** : ce contrôle est fait ici, et non dans la tâche liaison, pour marcher même si cette tâche est bloquée.
+4. **Watchdog** (ES-09) : rafraîchi seulement quand `commande`, `liaison` et `mesures` ont toutes signalé « je suis vivante » depuis le dernier rafraîchissement. Au rythme normal (10, 50 et 20 ms), c'est au moins toutes les 60 ms. Une tâche bloquée empêche le rafraîchissement, et le watchdog matériel redémarre la carte. Son délai est de 168 ms (16 384 × 512 périodes de PCLKB à 50 MHz), nettement plus que 60 ms. Il compte aussi quand la sonde de débogage est branchée (`app/watchdog`). Au démarrage, la cause du reset est lue, effacée, puis placée dans `INFO` (`safety/cause_reset`).
+
+**Mise en œuvre FreeRTOS** (`app/app.c`, provisoire, sans servos ni WB09KE) :
+- **Tâches** : `commande` (priorité 4), `supervision` (3), `liaison` (2), `mesures` (1). FSP propose 5 niveaux par défaut, l'ordre du tableau § 4.2 est gardé. `planification` n'est pas une tâche : la commande est validée par le dispatcher, sous le verrou.
+- **Un seul mutex** protège tout l'état partagé, avec héritage de priorité. L'attente du verrou par `commande` est mesurée (`verrou_max_us`) : 3 µs dans la démonstration, mais la tâche liaison garde le verrou jusqu'à 2,5 ms ([mesures](mesures/2026-12-21_EP-01-EP-05_ra4e2-sans-servos.md)). D'où la règle suivante.
+- **Calcul hors verrou** : `MOVE_JOINTS`, `MOVE_POSE` et `HOME` sont traités en trois temps par la tâche `liaison`. `disp_photographier` copie l'état, la consigne et les limites (sous verrou) ; `disp_calculer` prépare le mouvement sur cette copie (sans verrou) ; `disp_installer` le démarre (sous verrou). À l'installation, l'état **réel** est revérifié, et un trajet périmé (consigne ou limites changées entre-temps) est refusé : `REFUSE_ETAT`. Un défaut survenu pendant le calcul empêche donc toujours le départ. La durée où la liaison garde le verrou est mesurée (`liaison_verrou_max_us` : 34 µs au plus), et la démonstration est calée sur le pire cas : le calcul tombe sur le réveil de `commande`.
+- **Faux bras et scénario** (`demo/`) : ils tiennent la place du bus servos et du téléphone, et passent par les vraies fonctions (`disp_traiter`, `cmd_cycle`, `sup_cycle`).
+- **Liaison série** (`common/serie`, `app/liaison_uart`) : SCI0 avec le pilote `r_sci_uart` de FSP. Deux tampons de 256 octets séparent la tâche des interruptions. `liaison` se réveille à chaque fin de trame, et au moins toutes les 50 ms pour la télémétrie.
+  - Tant que la WB09KE n'a rien envoyé, un battement simulé remplace le sien. Dès sa première trame valide, il s'arrête : une vraie perte de liaison est alors détectée.
+  - Pendant `demo on`, les commandes de la WB09KE sont ignorées, sans ACK. La télémétrie continue.
+  - Les messages de type ≥ `0x80` reçus (nos propres messages, revenus par la ligne) sont comptés et ignorés. Y répondre créerait des ACK sans fin.
+- **Pas encore là** : réveil par GPT (le tick de 1 ms cadence `commande`), ADC.
+- **Console** (`taches/console`, `app/rtt`) : du texte par la sonde J-Link (SEGGER RTT). Les commandes passent par `disp_preparer`, `disp_calculer` et `disp_executer` avec la source CONSOLE : mêmes contrôles que pour le téléphone, mais elles ne touchent ni la surveillance de la liaison ni l'anti-doublon. Un jog est renouvelé par la carte pendant 5 s au plus. Si le terminal se ferme, un mouvement déjà lancé se termine, et un rejeu en boucle continue : c'est un outil de mise au point, l'arrêt d'urgence reste la vraie sécurité. La tâche n'est pas surveillée par le watchdog.
+
+- **Ligne droite abandonnée** : `mvt_interrompu` signale une ligne droite abandonnée en route (singularité). Le bras revient en MAINTIEN, sans défaut.
+| `commande` | `supervision` | Positions, écarts, diagnostics, défauts détectés | Copie protégée + groupe d'événements |
+| `supervision` | `liaison` | État, défauts, télémétrie | Copie protégée |
+| Toutes | `supervision` | « Je suis vivante » pour le watchdog | Groupe d'événements |
 
 ## 5. Machine à états
 
 ```mermaid
 stateDiagram-v2
     [*] --> INIT
-    INIT --> ARRET : initialisation OK
-    INIT --> DEFAUT : échec d'initialisation
-    ARRET --> MANUEL : SET_MODE(MANUEL)
-    ARRET --> REGULATION : SET_MODE(REGULATION)
-    MANUEL --> REGULATION : SET_MODE(REGULATION)
-    REGULATION --> MANUEL : SET_MODE(MANUEL)
-    MANUEL --> ARRET_RAMPE : arrêt demandé, liaison perdue ou client BLE déconnecté
-    REGULATION --> ARRET_RAMPE : arrêt demandé, liaison perdue ou client BLE déconnecté
-    ARRET_RAMPE --> ARRET : vitesse ≈ 0 ou délai de 3 s écoulé
+    INIT --> RELACHE : 6 servos détectés
+    INIT --> DEFAUT : servo manquant ou alim absente
+    RELACHE --> MAINTIEN : SET_MODE maintien (consigne = position mesurée, puis couple activé)
+    MAINTIEN --> RELACHE : SET_MODE relâché
+    MAINTIEN --> MOUVEMENT : MOVE_*, HOME, rejeu de séquence
+    MOUVEMENT --> MAINTIEN : trajectoire terminée
+    MAINTIEN --> MANUEL : JOG
+    MOUVEMENT --> ARRET_CONTROLE : STOP, perte liaison ou client BLE, surchauffe ou sous-tension
+    MANUEL --> ARRET_CONTROLE : STOP, perte liaison ou client BLE, 200 ms sans JOG
+    ARRET_CONTROLE --> MAINTIEN : vitesse nulle
+    RELACHE --> DEFAUT : défaut
+    MAINTIEN --> DEFAUT : défaut
+    MOUVEMENT --> DEFAUT : défaut
     MANUEL --> DEFAUT : défaut
-    REGULATION --> DEFAUT : défaut
-    ARRET_RAMPE --> DEFAUT : défaut
-    ARRET --> DEFAUT : défaut capteur
-    DEFAUT --> ARRET : ACK_FAULT et cause disparue
+    ARRET_CONTROLE --> DEFAUT : défaut
+    DEFAUT --> MAINTIEN : ACK_FAULT, cause disparue, couple présent
+    DEFAUT --> RELACHE : ACK_FAULT, cause disparue, couple absent (après arrêt d'urgence)
 ```
 
-| Code | État | Moteur |
-|---|---|---|
-| 0 | INIT | PWM à 0, driver en roue libre (IN1 = IN2 = 0) |
-| 1 | ARRET | PWM à 0, roue libre |
-| 2 | MANUEL | PWM imposé (boucle ouverte) |
-| 3 | REGULATION | PID actif |
-| 4 | ARRET_RAMPE | Consigne ramenée à 0 en boucle fermée, avec la rampe configurée |
-| 5 | DEFAUT | PWM à 0, roue libre, défaut verrouillé |
+| Code | État | Couple | Description |
+|---|---|---|---|
+| 0 | `INIT` | Coupé | Démarrage : détection des servos, lecture des paramètres |
+| 1 | `RELACHE` | **Coupé** | Le bras se manipule à la main. Les positions restent lues (apprentissage possible) |
+| 2 | `MAINTIEN` | Actif | Immobile, tient sa position |
+| 3 | `MOUVEMENT` | Actif | Exécute une trajectoire (articulaire, cartésienne, HOME, séquence) |
+| 4 | `MANUEL` | Actif | Pilotage manuel (jog) à homme mort |
+| 5 | `ARRET_CONTROLE` | Actif | Décélération jusqu'à l'arrêt, puis MAINTIEN |
+| 6 | `DEFAUT` | Actif si possible | Immobile, position tenue avec couple limité ; attend un acquittement |
 
-**Règles**
-- **Source de commande** : la source qui démarre le moteur est mémorisée (CONSOLE ou LIAISON). La surveillance de la liaison et du client BLE (ES-02, ES-03) ne s'applique que si la source est LIAISON. Ainsi, la console reste utilisable seule en V1.
-- **MANUEL ⇄ REGULATION** : transfert sans à-coup (l'intégrale du PID est initialisée avec le PWM courant).
-- **ARRET_RAMPE** : on sort quand |vitesse| < 2 % de `V_MAX`, ou au bout de 3 s (PWM alors forcé à 0).
-- Une commande refusée dans l'état courant reçoit le code `REFUSE_ETAT` (voir [doc 03](03-protocole-uart.md#6-codes-de-statut)).
+> **Attention, RELÂCHÉ** : passer de MAINTIEN à RELÂCHÉ fait tomber le bras s'il n'est pas tenu. La page web demande une confirmation, et il est conseillé de faire HOME (position de repos, bras replié) avant.
 
-## 6. Défauts et événements
+**Source de commande** : la machine à états retient qui a lancé le mouvement en cours (CONSOLE ou LIAISON). Seule une perte de la source active déclenche un arrêt (ES-02, ES-03).
 
-Champ `defauts` (8 bits) de la télémétrie :
+Mise en œuvre : `safety/machine_etat.c`. Elle décide de l'état et des commandes permises ; l'appelant compare l'état avant et après pour agir sur les servos. Règles précisées en l'écrivant :
+- **Homme mort** : sans JOG pendant 200 ms, le bras décélère (ARRET_CONTROLE), puis passe en MAINTIEN. Il ne s'arrête jamais net.
+- **Jog d'une autre source** : en MANUEL, un JOG venant de l'autre source est refusé (`REFUSE_ETAT`) et ne prolonge pas l'homme mort.
+- **Défaut à arrêt contrôlé** (surchauffe, sous-tension) pendant un mouvement : décélération d'abord, puis DEFAUT à l'arrêt, même si la cause a disparu entre-temps. À l'arrêt, ou si un défaut à arrêt immédiat survient, on passe en DEFAUT tout de suite.
+- **Couple en DEFAUT** : il reste tel qu'il était. Un défaut en RELACHE n'active pas le couple : le bras n'est jamais mis sous couple automatiquement. Seul l'arrêt d'urgence le coupe, puisque les servos redémarrent sans couple.
+- **ACK_FAULT hors de DEFAUT** : il efface les événements mémorisés (pertes de liaison, reset watchdog), mais pas les causes d'un arrêt contrôlé en cours.
+
+## 6. Défauts
+
+Les défauts sont un champ de bits `u16`, transmis dans la télémétrie.
 
 | Bit | Nom | Détection | Réaction |
 |---|---|---|---|
-| 0 | `SURINTENSITE` | ES-04 | Coupure immédiate du PWM → DEFAUT |
-| 1 | `BLOCAGE` | ES-05 | → DEFAUT |
-| 2 | `CAPTEUR_COURANT` | ES-06 | → DEFAUT |
-| 3 | `SOUS_TENSION` | Tension moteur < 9 V alors que le moteur doit tourner | → DEFAUT |
-| 4 | `LIAISON_PERDUE` | ES-02 | → ARRET_RAMPE (événement, pas un défaut) |
-| 5 | `CLIENT_BLE_PERDU` | ES-03 | → ARRET_RAMPE (événement) |
-| 6 | `RESET_WATCHDOG` | ES-08, lu au démarrage | Information |
-| 7 | — | Réservé | — |
+| 0 | `COLLISION` | Écart de suivi > `seuil_ecart` pendant 100 ms sur une articulation | Arrêt immédiat : consigne = position mesurée, couple limité à 30 % → DEFAUT |
+| 1 | `SURCHARGE` | Charge > `seuil_charge` pendant 200 ms | Idem |
+| 2 | `SURCHAUFFE` | Température > `seuil_temperature` | Arrêt contrôlé → DEFAUT |
+| 3 | `SOUS_TENSION` | Tension servo < 6,0 V (minimum de la fiche des servos) | Arrêt contrôlé → DEFAUT |
+| 4 | `SERVO_MUET` | 3 absences de réponse consécutives d'un même servo | Arrêt immédiat → DEFAUT |
+| 5 | `ERREUR_SERVO` | Octet d'erreur non nul dans une réponse ([doc 07 § 3](07-bus-servos.md#3-format-des-trames)) | Arrêt immédiat → DEFAUT |
+| 6 | `ARRET_URGENCE` | Tension de l'alimentation servos absente (ADC) | DEFAUT (le couple est déjà coupé matériellement) |
+| 7 | `LIAISON_PERDUE` | Aucune trame valide de la WB09KE pendant 300 ms | **Événement** : arrêt contrôlé si la source est LIAISON (pas de DEFAUT) |
+| 8 | `CLIENT_BLE_PERDU` | Bit « client connecté » à 0 dans le heartbeat | **Événement** : idem |
+| 9 | `RESET_WATCHDOG` | Cause du dernier reset = watchdog | Signalé au démarrage, effacé par ACK_FAULT |
+| 10 | `SURINTENSITE` | Courant total > `I_MAX` (option INA226, V4) | Arrêt immédiat → DEFAUT |
 
-- Les bits 0 à 3 sont des **défauts** : verrouillés jusqu'à `ACK_FAULT` (ES-07).
-- Les bits 4 à 6 sont des **événements** : effacés au prochain démarrage du moteur ou par `ACK_FAULT`.
+Les seuils sont dans la structure `params` ([doc 03 § 5.3](03-protocole-uart.md#53-structures)).
 
-## 7. Firmware WB09KE
+Mise en œuvre : `safety/defauts.c`. La détection renvoie les causes **présentes** ; la machine à états les mémorise jusqu'à l'acquittement. Précisions :
+- **La pince est exclue** de COLLISION et SURCHARGE : serrer un objet crée un écart et une charge, c'est voulu (EF-05). Elle compte pour la température, SERVO_MUET et ERREUR_SERVO.
+- **Écart et charge** ne sont surveillés que couple actif : bras relâché, on le guide à la main. Le chronomètre repart de zéro quand le couple revient.
+- **Hystérésis** : la surchauffe retombe 5 °C sous le seuil, la sous-tension 200 mV au-dessus de 6,0 V. Sans elle, une valeur qui oscille autour du seuil ferait clignoter le défaut.
+- **Tension sous 2,2 V** : c'est ARRET_URGENCE, et non SOUS_TENSION.
+- **Sans seuils configurés**, ils valent tous 0 : tout est en défaut (sûr par défaut).
+- SURINTENSITE (V4, INA226) a sa réaction prévue, mais n'est pas encore détectée.
 
-Pas de RTOS : une boucle principale événementielle, sur le modèle des exemples STM32CubeWB0.
+## 7. Logiciel de la WB09KE
 
 | Module | Rôle |
 |---|---|
-| `ble_app` | GAP (advertising, connexion, appairage) et service GATT ([doc 04](04-service-ble.md)) |
-| `bridge` | Écriture GATT → commande UART ; télémétrie UART → notification BLE ; mémorise les valeurs lisibles (paramètres, infos) |
-| `link_uart` | Réception UART (interruption ou DMA), COBS/CRC (code `common/` partagé), ACK et réémission, heartbeat toutes les 100 ms, détection de l'absence de la RA4E2 |
-| `power` | Mise en basse consommation entre deux événements |
-| `wdt` | Watchdog matériel |
+| `ble_app` | Advertising, connexion, service GATT ([doc 04](04-service-ble.md)) |
+| `bridge` | Écriture GATT → commande UART ; trame UART → notification ou valeur mémorisée |
+| `link_uart` | Trames COBS + CRC, ACK et réémission, file de 4 commandes, heartbeat |
+| `power` | Modes basse consommation (V4) |
+| `wdt` | Watchdog (V4) |
 
-À chaque tour de boucle : traiter les événements de la pile BLE, puis ceux de la liaison, puis passer en basse consommation.
-
-## 8. Exemple de flux : changer la consigne
+## 8. Exemple de séquence : mouvement cartésien depuis le téléphone
 
 ```mermaid
 sequenceDiagram
     participant T as Téléphone
     participant W as WB09KE
     participant R as RA4E2
-    T->>W: Écriture « Consigne » = 150 tr/min
-    W->>R: SET_SPEED(150), SEQ = 7
-    R->>R: Vérifie les bornes et l'état
-    R-->>W: ACK(SEQ = 7, OK)
-    Note over R: Consigne prise en compte au cycle suivant (≤ 1 ms)
-    loop Toutes les 100 ms
-        R-->>W: TELEMETRY
-        W-->>T: Notification « Télémétrie »
+    participant S as Servos
+    T->>W: Write « Mouvement cartésien » (14 octets)
+    W->>R: MOVE_POSE (SEQ = n)
+    R->>R: validation + cinématique inverse de la cible
+    R-->>W: ACK (SEQ = n, OK ou HORS_ATTEINTE)
+    loop toutes les 10 ms
+        R->>S: SYNC_READ positions
+        S-->>R: 6 réponses
+        R->>R: point suivant (interpolation linéaire + IK)
+        R->>S: SYNC_WRITE consignes
     end
+    R-->>W: TELEMETRY_JOINTS (20 Hz)
+    W-->>T: Notify
 ```
 
-- **V2** : la WB09KE répond tout de suite à l'écriture BLE. Un refus de la RA4E2 apparaît dans le champ `dernier_statut` de la télémétrie.
-- **Option V3** : retarder la réponse BLE jusqu'à l'ACK de la RA4E2, pour renvoyer directement une erreur ATT au téléphone.
-
-### Budget de latence (EP-05)
+## 9. Budget de latence (commande BLE → début du mouvement)
 
 | Étape | Pire cas |
 |---|---|
-| Attente du prochain événement de connexion BLE | 50 ms (intervalle de connexion ≤ 50 ms) |
-| Traitement WB09KE | < 1 ms |
-| Envoi UART (≈ 10 octets à 115 200 bauds) | ≈ 1 ms |
-| Traitement RA4E2 (tâche `comm`) | < 1 ms |
-| Prise en compte par `control` | ≤ 1 ms |
-| **Total** | **≈ 54 ms**, sous l'objectif de 100 ms |
+| Intervalle de connexion BLE | 50 ms |
+| Traitement WB09KE + trame UART (≈ 3 ms à 115 200 bauds) | 5 ms |
+| Réception, validation, cinématique inverse (RA4E2) | 2 ms |
+| Attente du prochain cycle de commande | 10 ms |
+| **Total** | **≈ 67 ms** (objectif EP-06 : 150 ms) |
