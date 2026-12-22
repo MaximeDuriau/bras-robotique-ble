@@ -83,7 +83,7 @@ Tout le logiciel est écrit pour **6 servos**, mais la liste des servos présent
 
 **Tâches**
 1. ~~**Messages de la liaison** dans `firmware/common/` (sérialisation, couche trame), avec tests sur PC.~~ Fait le 19/12/2026 (`trame`, `messages`).
-2. **WB09KE, BLE seul** (service écrit et compilé le 22/12/2026, pas encore essayé sur la carte) :
+2. **WB09KE, BLE seul** (service écrit et essayé sur la carte le 22/12/2026, depuis un PC) :
    - lancer un exemple BLE de STM32CubeWB0 ;
    - créer le service de la [doc 04](04-service-ble.md) ;
    - le tester avec nRF Connect, en simulant la télémétrie.

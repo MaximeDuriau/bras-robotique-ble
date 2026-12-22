@@ -93,5 +93,10 @@ Une entrée par séance : ce qui a été fait, les problèmes rencontrés et leu
 - **Interface de pilotage refaite** (`tools/web-dashboard`), lancée par `tools/interface.cmd` : vue 3D en WebGL, bras visé montré avant de partir, poignée à tirer, clavier, réglages, mesures. Vérifiée en simulation et avec un faux Bluetooth lent, **pas encore avec la carte**.
   - Trouvé en relisant la file Bluetooth : un ordre encore en attente partait avant le STOP. STOP annule maintenant ce qui attend.
 - Interface : apparence retravaillée. Le bras occupe toute la fenêtre sous des panneaux flottants, manette ronde, ombre douce, rapporteur au sol. Mêmes commandes qu'avant, revérifiées en simulation.
+- **Premier essai du Bluetooth sur les cartes**, depuis l'interface PC et avec le faux bras : **réussi**. Couple, jog, pince, mouvement et STOP en plein trajet fonctionnent.
+  - 1 751 notifications en 70 s environ, 0 sautée ; liaison série : 0 trame perdue, 0 erreur CRC, 0 réémission.
+  - Réglages obtenus avec Windows : échange toutes les 40 ms, coupure vue en 1 s, donc ceux demandés (doc 04 § 1).
+  - À corriger : la ligne « nos réglages refusés » s'affiche alors que ces réglages sont en service.
+  - Reste à essayer : couper la connexion pendant un mouvement (le client est parti bras immobile), les réglages, les programmes et la ligne droite.
 - **Suite** : commander le reste de l'étape 1 (2 × STS3215M 1:345 7,4 V, carte d'adaptation, arrêt d'urgence, analyseur logique). Sans matériel :
   - les pilotes de la RA4E2 : SCI pour le bus servos, réveil par GPT.
