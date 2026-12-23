@@ -158,6 +158,6 @@ La colonne « Version » renvoie aux phases du [plan de développement](06-plan-
 | PO-2 | Affectation des broches sur les deux cartes | [Doc 05](05-materiel-cablage.md) |
 | PO-3 | Débogueur de la FPB-RA4E2 : port série virtuel disponible ? | **SEGGER RTT.** Windows voit bien un port série de la sonde, mais la configuration FSP de la carte n'y relie aucune broche du microcontrôleur |
 | PO-4 | Méthode d'appairage BLE (la Nucleo n'a pas d'écran) : passkey fixe ou « Just Works » | ESB-01 |
-| PO-5 | Le SCI de la RA4E2 atteint-il 1 Mbit/s avec une erreur < 2 % ? Sinon, passer les servos à 500 kbit/s | [Doc 07](07-bus-servos.md) |
+| PO-5 | Le SCI de la RA4E2 atteint-il 1 Mbit/s avec une erreur < 2 % ? Sinon, passer les servos à 500 kbit/s. *Oui par le calcul : 996 908 bit/s, soit 0,31 % d'erreur. À mesurer sur la carte* | [Doc 07](07-bus-servos.md) |
 | PO-6 | Carte d'adaptation half-duplex : celle du kit, une Waveshare *Bus Servo Adapter (A)*, ou un tampon 3 états fait maison ; niveaux logiques à vérifier | [Doc 05](05-materiel-cablage.md) |
 | PO-7 | Dimensions exactes des segments du SO-ARM101 (à relever dans les fichiers du dépôt officiel, puis à mesurer) | [Doc 08](08-cinematique-trajectoires.md) |

@@ -62,6 +62,10 @@ Essayer la liaison série sans la WB09KE : relie **D0 et D1** par un fil. La car
 
 Sans le fil, « trames reçues » n'augmente plus.
 
+Essayer le port du bus des servos, **sans aucun servo** : relie **D11 et D12** par un fil, puis tape `bus boucle`. Attendu : 50 trames intactes sur 50, et un peu plus de 640 us par trame. Retire le fil : l'essai doit échouer. `bus` cherche les servos ; sans rien de branché, il répond « aucun ».
+
+Pour passer aux vrais servos plus tard : [app/choix_bras.h](app/choix_bras.h).
+
 `aide` donne toutes les commandes, `stats` les mesures ci-dessous, `demo on` relance le scénario automatique et `quitter` ferme le terminal. Une seule ligne depuis un script : `console.cmd -Commande "etat"`.
 
 Avec le vrai bras, garde la main sur l'arrêt d'urgence : fermer le terminal n'arrête pas un mouvement déjà lancé.

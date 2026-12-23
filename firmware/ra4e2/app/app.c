@@ -12,8 +12,10 @@
  *
  * La tâche console n'est pas surveillée par le watchdog : c'est un outil de mise au point.
  *
- * Provisoire : `commande` est cadencée par le tick FreeRTOS (1 ms). L'interruption GPT
- * viendra avec le vrai bus servos.
+ * Le bus des servos appartient à la tâche `commande`, hors du verrou : un échange dure environ
+ * 2 ms. Avec le faux bras (choix_bras.h), le bus est libre et la console peut l'essayer.
+ *
+ * Provisoire : `commande` est cadencée par le tick FreeRTOS (1 ms), pas encore par un GPT.
  */
 #include "app.h"
 
@@ -21,11 +23,15 @@
 #include <string.h>
 
 #include "FreeRTOS.h"
+#include "bras_servos.h"
 #include "bras_simule.h"
 #include "bsp_api.h"
+#include "bus_sci.h"
 #include "cause_reset.h"
+#include "choix_bras.h"
 #include "commande.h"
 #include "console.h"
+#include "horloge.h"
 #include "liaison_uart.h"
 #include "rtt.h"
 #include "scenario.h"
@@ -51,10 +57,17 @@
 #define PERIODE_MESURES_MS  20U
 #define DECALAGE_LIAISON_MS 9U /* pire cas : le calcul d'une ligne droite tombe sur le réveil de `commande` */
 #define PILE_MOTS           384U
+#define BOUCLE_TRAMES       50U /* `bus boucle` */
 #define LED_VIE             0U /* LED1 : clignote à 1 Hz tant que la supervision tourne */
 #define LED_DEFAUT          1U /* LED2 : allumée en DEFAUT */
 
 volatile app_stats_t g_app_stats;
+
+#if BRAS_REEL
+#define BRAS_NOM "vrais servos"
+#else
+#define BRAS_NOM "faux bras"
+#endif
 
 extern bsp_leds_t g_bsp_leds;
 
@@ -65,36 +78,24 @@ static TaskHandle_t taches[APP_NB_TACHES]; /* commande, supervision, mesures, li
 static controleur_t controleur;
 static commande_t commande;
 static supervision_t supervision;
-static bras_simule_t bras;
+static bras_simule_t bras;       /* faux bras seulement */
+static cmd_mesures_t positions;  /* du bras choisi, à jour à chaque cycle */
+static sup_mesures_t diagnostic; /* idem ; l'écart n'est pas rempli */
+static bool couple_possible;     /* MAINTIEN permis : toujours avec le faux bras, sinon bsv_pret() */
 static cmd_sortie_t sortie;
 static scenario_t scenario;
 static bool demo_active;  /* le scénario pilote, sinon la console */
 static bool bras_bloque;  /* demandé par la console */
+
+/* À la tâche `commande` avec les vrais servos ; sinon son bus sert aux essais de la console. */
+static bras_servos_t servos;
+static uint8_t servos_trouves;
 
 /* À la tâche `liaison` ; la console lit seulement les compteurs. */
 static serie_t serie;
 static tele_t telemetrie;
 
 /* --- Mesure du temps ---------------------------------------------------------------------- */
-
-/*
- * Horloge en µs : le tick FreeRTOS, affiné par SysTick (il décompte de LOAD à 0 à chaque tick).
- * Pas le compteur DWT : il reste figé quand le débogueur se déconnecte.
- * À appeler depuis une tâche, interruptions permises. Reboucle toutes les 71 min : sans effet sur
- * une différence.
- */
-static uint32_t horloge_us(void)
-{
-    TickType_t tick;
-    uint32_t reste;
-    do
-    {
-        tick = xTaskGetTickCount();
-        reste = SysTick->VAL;
-    } while (tick != xTaskGetTickCount()); /* un tick est passé entre les deux : on relit */
-    const uint32_t ecoules = (SysTick->LOAD - reste) / (SystemCoreClock / 1000000U);
-    return ((uint32_t)tick * portTICK_PERIOD_MS * 1000U) + ecoules;
-}
 
 static uint32_t us_depuis(uint32_t debut)
 {
@@ -173,14 +174,36 @@ static void tache_commande(void *arg)
         premier = false;
         precedent = debut;
 
-        prendre();
-        retenir_max(&g_app_stats.verrou_max_us, us_depuis(debut));
         cmd_mesures_t mesures;
+#if BRAS_REEL
+        bsv_lire(&servos, &mesures);
+        const uint32_t duree_lecture = us_depuis(debut);
+#endif
+        const uint32_t attente = horloge_us();
+        prendre();
+        retenir_max(&g_app_stats.verrou_max_us, us_depuis(attente));
+#if !BRAS_REEL
         bras_lire(&bras, &mesures);
+#endif
         cmd_cycle(&commande, &controleur, &mesures, &sortie);
+#if BRAS_REEL
+        const cmd_sortie_t a_ecrire = sortie;
+        positions = mesures;
+        bsv_diagnostic(&servos, &diagnostic);
+        couple_possible = bsv_pret(&servos);
+#else
         bras_appliquer(&bras, &sortie);
+        bras_lire(&bras, &positions);
+        bras_diagnostic(&bras, &diagnostic);
+#endif
         sup_signaler_vivante(&supervision, SUP_TACHE_COMMANDE);
         rendre();
+#if BRAS_REEL
+        const uint32_t ecriture = horloge_us();
+        bsv_appliquer(&servos, &a_ecrire);
+        bsv_diagnostiquer(&servos);
+        retenir_max(&g_app_stats.bus_max_us, duree_lecture + us_depuis(ecriture));
+#endif
 
         g_app_stats.cycles++;
         retenir_max(&g_app_stats.commande_max_us, us_depuis(debut));
@@ -202,9 +225,8 @@ static void tache_supervision(void *arg)
         const uint32_t t = maintenant_ms();
 
         prendre();
-        sup_mesures_t mesures;
+        sup_mesures_t mesures = diagnostic;
         (void)memcpy(mesures.ecart, sortie.ecart, sizeof mesures.ecart);
-        bras_diagnostic(&bras, &mesures);
         const bool rafraichir = sup_cycle(&supervision, &controleur, &mesures, t);
         const etat_t etat = controleur.machine.etat;
         const uint16_t defauts = controleur.machine.defauts;
@@ -250,18 +272,25 @@ static void tache_mesures(void *arg)
 /* Les mesures utiles aux commandes. Verrou pris par l'appelant. */
 static void lire_mesures(disp_mesures_t *mesures)
 {
-    (void)memcpy(mesures->angles, bras.angles, sizeof mesures->angles);
-    mesures->pince = bras.pince;
-    mesures->alimentation_presente = true;
+    (void)memcpy(mesures->angles, positions.angles, sizeof mesures->angles);
+    mesures->pince = positions.pince;
+    mesures->alimentation_presente = couple_possible;
 }
 
-/* Le faux bras n'a ni tension, ni charge, ni température : 0. Ses 6 servos répondent toujours. */
+/* Le faux bras n'a ni tension, ni charge, ni température : 0. Ses 6 servos répondent toujours. Verrou pris. */
 static void lire_telemesures(tele_mesures_t *mesures)
 {
     (void)memset(mesures, 0, sizeof *mesures);
-    (void)memcpy(mesures->angles, bras.angles, sizeof mesures->angles);
-    mesures->pince = bras.pince;
+    (void)memcpy(mesures->angles, positions.angles, sizeof mesures->angles);
+    mesures->pince = positions.pince;
+#if BRAS_REEL
+    mesures->tension_mv = diagnostic.tension_mv;
+    (void)memcpy(mesures->temperature, diagnostic.temperature, sizeof mesures->temperature);
+    (void)memcpy(mesures->charge, diagnostic.charge, sizeof mesures->charge);
+    mesures->servos_ok = (uint8_t)(BRAS_SERVOS_PRESENTS & (uint8_t)~diagnostic.servos_muets);
+#else
     mesures->servos_ok = (uint8_t)((1U << TELE_NB_SERVOS) - 1U);
+#endif
 }
 
 /* Recevra les trames de la WB09KE. Pour l'instant, le scénario joue le rôle du téléphone. */
@@ -477,6 +506,9 @@ static void console_stats(con_texte_t *texte)
     console_stat(texte, "période           ", g_app_stats.periode_min_us, " à ");
     console_stat(texte, "", g_app_stats.periode_max_us, " us   (10000 +- 100)\n");
     console_stat(texte, "commande          ", g_app_stats.commande_max_us, " us\n");
+#if BRAS_REEL
+    console_stat(texte, "bus des servos    ", g_app_stats.bus_max_us, " us   (< 3000)\n");
+#endif
     console_stat(texte, "attente du verrou ", g_app_stats.verrou_max_us, " us   (< 100)\n");
     console_stat(texte, "verrou, liaison   ", g_app_stats.liaison_verrou_max_us, " us   (< 100)\n");
     console_stat(texte, "ligne droite      ", g_app_stats.liaison_max_us, " us\n");
@@ -493,6 +525,31 @@ static void console_stats(con_texte_t *texte)
         console_stat(texte, "", g_app_stats.pile_libre[i], " ");
     }
     con_ajouter(texte, "mots   (> 50)\n");
+}
+
+/* Le bus n'est essayé ici qu'avec le faux bras : sinon il appartient à la tâche `commande`. */
+static void console_bus(con_texte_t *texte)
+{
+#if !BRAS_REEL
+    const servo_bus_config_t config = {bus_sci_io(), BUS_SCI_DELAI_US, false, 0U};
+    (void)servo_bus_init(&servos.bus, &config);
+    (void)servo_bus_detect_echo(&servos.bus);
+    (void)servo_bus_detect(&servos.bus, &servos_trouves);
+#endif
+    con_ajouter_bus(texte, &servos.bus, servos_trouves, bus_sci_erreurs());
+}
+
+static void console_bus_boucle(con_texte_t *texte)
+{
+#if BRAS_REEL
+    con_ajouter(texte, "refus : seulement avec le faux bras (choix_bras.h)\n");
+#else
+    const servo_bus_config_t config = {bus_sci_io(), BUS_SCI_DELAI_US, false, 0U};
+    (void)servo_bus_init(&servos.bus, &config);
+    const uint32_t debut = horloge_us();
+    const uint32_t intactes = servo_bus_loopback(&servos.bus, BOUCLE_TRAMES);
+    con_ajouter_boucle(texte, intactes, BOUCLE_TRAMES, us_depuis(debut));
+#endif
 }
 
 static void console_ordre(console_t *con, const con_ordre_t *ordre, con_texte_t *texte)
@@ -526,11 +583,21 @@ static void console_ordre(console_t *con, const con_ordre_t *ordre, con_texte_t 
         con_ajouter_resultat(texte, statut, etat);
         break;
     case CON_DEMO:
+        if (BRAS_REEL != 0) /* le scénario enchaîne des mouvements sans regarder autour de lui */
+        {
+            con_ajouter(texte, "refus : seulement avec le faux bras\n");
+            break;
+        }
         con_jog_abandonner(con);
         statut = console_demo(ordre->actif, &etat);
         con_ajouter_resultat(texte, statut, etat);
         break;
     case CON_BLOQUER:
+        if (BRAS_REEL != 0)
+        {
+            con_ajouter(texte, "refus : seulement avec le faux bras\n");
+            break;
+        }
         prendre();
         bras_bloque = ordre->actif;
         rendre();
@@ -549,6 +616,12 @@ static void console_ordre(console_t *con, const con_ordre_t *ordre, con_texte_t 
         break;
     case CON_LIAISON:
         con_ajouter_liaison(texte, &serie);
+        break;
+    case CON_BUS:
+        console_bus(texte);
+        break;
+    case CON_BUS_BOUCLE:
+        console_bus_boucle(texte);
         break;
     case CON_AIDE:
         con_ajouter(texte, con_aide());
@@ -576,7 +649,7 @@ static void tache_console(void *arg)
     msg_commande_t jog;
     con_init(&con);
     con_texte_init(&texte, tampon, sizeof tampon);
-    con_ajouter(&texte, "\nBras robotique, faux bras. Tape « aide ».\nDernier démarrage : ");
+    con_ajouter(&texte, "\nBras robotique, " BRAS_NOM ". Tape « aide ».\nDernier démarrage : ");
     con_ajouter_cause_reset(&texte, (uint8_t)g_app_stats.cause_reset);
     con_ajouter(&texte, "\n");
     con_tache_t a_geler = CON_TACHE_AUCUNE;
@@ -656,6 +729,40 @@ static void mesurer_ik(const disp_config_t *config)
     }
 }
 
+/* Prépare le bras choisi. Rend les défauts vus au démarrage. */
+static uint16_t demarrer_bras(disp_config_t *config)
+{
+    uint16_t causes = 0U;
+    const bool ouvert = bus_sci_ouvrir();
+    configASSERT(ouvert);
+#if BRAS_REEL
+    bsv_config_t c = {.io = bus_sci_io(),
+                      .delai_us = BUS_SCI_DELAI_US,
+                      .presents = BRAS_SERVOS_PRESENTS,
+                      .sens = BRAS_SENS,
+                      .pince = {BRAS_PINCE_PAS_FERMEE, BRAS_PINCE_PAS_OUVERTE},
+                      .calibre = (BRAS_CALIBRE != 0)};
+    (void)memcpy(c.repos, config->repos, sizeof c.repos);
+    if (!ouvert || !bsv_demarrer(&servos, &c, &servos_trouves))
+    {
+        causes = DEFAUT_SERVO_MUET;
+    }
+    config->info.servos_detectes = servos_trouves;
+    positions = servos.positions;
+    bsv_diagnostic(&servos, &diagnostic);
+    config->info.tension_servos = diagnostic.tension_mv;
+    couple_possible = bsv_pret(&servos);
+#else
+    (void)ouvert;
+    (void)config;
+    bras_init(&bras);
+    bras_lire(&bras, &positions);
+    bras_diagnostic(&bras, &diagnostic);
+    couple_possible = true;
+#endif
+    return causes;
+}
+
 void app_demarrer(void)
 {
     static StaticSemaphore_t verrou_memoire;
@@ -669,12 +776,12 @@ void app_demarrer(void)
     bras_config(&config);
     config.info.cause_reset = watchdog_cause_reset();
     g_app_stats.cause_reset = config.info.cause_reset;
-    bras_init(&bras);
+    const uint16_t causes = demarrer_bras(&config);
     /* Hors de l'assert : il peut être désactivé (NDEBUG), pas l'initialisation. */
     statut_t statut = disp_init(&controleur, &config);
     if (statut == STATUT_OK)
     {
-        statut = me_fin_init(&controleur.machine, 0U);
+        statut = me_fin_init(&controleur.machine, causes);
     }
     configASSERT(statut == STATUT_OK);
     if (config.info.cause_reset == CAUSE_WATCHDOG)

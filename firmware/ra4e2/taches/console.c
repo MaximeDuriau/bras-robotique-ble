@@ -290,6 +290,17 @@ static bool geler(const mots_t *m, con_tache_t *tache)
     return false;
 }
 
+static bool bus(const mots_t *m, con_type_t *type)
+{
+    if (m->n == 1U)
+    {
+        *type = CON_BUS;
+        return true;
+    }
+    *type = CON_BUS_BOUCLE;
+    return (m->n == 2U) && est(m->mot[1], "boucle");
+}
+
 /* Mots seuls, sans argument. */
 static bool simple(const char *nom, con_ordre_t *ordre)
 {
@@ -394,6 +405,11 @@ void con_interpreter(const char *ligne, con_ordre_t *ordre)
         ordre->type = CON_BLOQUER;
         ok = marche_arret(&m, &ordre->actif);
         usage = "usage : bloquer on|off";
+    }
+    else if (est(nom, "bus"))
+    {
+        ok = bus(&m, &ordre->type);
+        usage = "usage : bus [boucle]";
     }
     else if (est(nom, "geler"))
     {
@@ -537,6 +553,8 @@ const char *con_aide(void)
            "                              le watchdog redémarre la carte\n"
            "  demo on|off                 scénario automatique\n"
            "  liaison                     compteurs de la liaison avec la WB09KE\n"
+           "  bus                         cherche les servos, compteurs du bus\n"
+           "  bus boucle                  essai du port du bus : D11 relié à D12, sans servo\n"
            "  etat, stats, ping, aide\n";
 }
 
@@ -590,6 +608,55 @@ void con_ajouter_liaison(con_texte_t *t, const serie_t *serie)
     compteur(t, "débordements ", serie->rx.debordements, ", ");
     compteur(t, "octets perdus ", serie->perdus, ", ");
     compteur(t, "port ", serie->erreurs, "\n");
+}
+
+void con_ajouter_bus(con_texte_t *t, const servo_bus_t *bus, uint8_t trouves, uint32_t erreurs_port)
+{
+    if (bus == NULL)
+    {
+        return;
+    }
+    con_ajouter(t, "servos trouvés    ");
+    for (uint8_t id = 1U; id <= SERVO_BUS_NB_SERVOS; id++)
+    {
+        if ((trouves & SERVO_BUS_BIT(id)) != 0U)
+        {
+            compteur(t, "", id, " ");
+        }
+    }
+    con_ajouter(t, ((trouves & SERVO_BUS_ALL_MASK) == 0U) ? "aucun\n" : "\n");
+    con_ajouter(t, bus->cfg.echo ? "écho              oui\n" : "écho              non\n");
+    compteur(t, "erreurs           port ", erreurs_port, ", ");
+    compteur(t, "émission ", bus->tx_errors, "\n");
+    for (uint8_t id = 1U; id <= SERVO_BUS_NB_SERVOS; id++)
+    {
+        if (((trouves | bus->cfg.present_mask) & SERVO_BUS_BIT(id)) == 0U)
+        {
+            continue;
+        }
+        const servo_bus_stats_t *s = servo_bus_stats(bus, id);
+        compteur(t, "servo ", id, "           réponses ");
+        compteur(t, "", s->responses, ", ");
+        compteur(t, "silences ", s->timeouts, ", ");
+        compteur(t, "trames fausses ", s->frame_errors, ", ");
+        compteur(t, "code d'erreur ", s->last_error, "\n");
+    }
+}
+
+void con_ajouter_boucle(con_texte_t *t, uint32_t intactes, uint32_t n, uint32_t duree_us)
+{
+    compteur(t, "trames intactes   ", intactes, " sur ");
+    compteur(t, "", n, "\n");
+    if ((intactes == n) && (n > 0U))
+    {
+        compteur(t, "une trame         ", duree_us / n, " us   (");
+        compteur(t, "sur la ligne : ", SERVO_BUS_LOOPBACK_LEN * 10U, ")\n");
+        con_ajouter(t, "ok : le port du bus marche\n");
+    }
+    else
+    {
+        con_ajouter(t, "échec : relie D11 à D12 par un fil, sans aucun servo\n");
+    }
 }
 
 void con_ajouter_cause_reset(con_texte_t *t, uint8_t cause)

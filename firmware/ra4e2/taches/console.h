@@ -21,6 +21,7 @@
 #include "machine_etat.h"
 #include "messages.h"
 #include "serie.h"
+#include "servo_bus.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -40,6 +41,8 @@ typedef enum
     CON_ETAT,
     CON_STATS,
     CON_LIAISON, /**< Compteurs de la liaison série */
+    CON_BUS,        /**< Servos trouvés et compteurs du bus */
+    CON_BUS_BOUCLE, /**< Essai du port du bus, D11 relié à D12 */
     CON_AIDE,
     CON_PING,
     CON_DEMO,     /**< `actif` : lancer ou arrêter le scénario */
@@ -134,6 +137,12 @@ void con_ajouter_etat(con_texte_t *t, const msg_telemetrie_articulaire_t *art, c
 
 /** @brief Réponse à `liaison` : WB09KE vue ou non, compteurs de la doc 03 § 7. */
 void con_ajouter_liaison(con_texte_t *t, const serie_t *serie);
+
+/** @brief Réponse à `bus` : écho, servos trouvés (bit id - 1), compteurs de chaque servo présent ou trouvé. */
+void con_ajouter_bus(con_texte_t *t, const servo_bus_t *bus, uint8_t trouves, uint32_t erreurs_port);
+
+/** @brief Réponse à `bus boucle` : trames intactes sur `n`, et durée moyenne d'une trame. */
+void con_ajouter_boucle(con_texte_t *t, uint32_t intactes, uint32_t n, uint32_t duree_us);
 
 /** @brief « watchdog », « mise sous tension »… d'après un code CAUSE_*. */
 void con_ajouter_cause_reset(con_texte_t *t, uint8_t cause);

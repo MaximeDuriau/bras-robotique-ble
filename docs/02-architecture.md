@@ -72,7 +72,7 @@ safety/     Machine à états, détection des défauts                  (testé 
 servo/      Trames Feetech, table des registres, conversions        (testé sur PC)
 common/     CRC-16, COBS, messages de la liaison WB09KE             (testé sur PC)
 demo/       Faux bras et scénario, à la place des servos et du téléphone  (testé sur PC)
-bsp/        Pilotes : bus servos (SCI 1 Mbit/s), liaison UART, ADC, GPIO, data flash
+app/        Tâches FreeRTOS et pilotes : bus servos (SCI 1 Mbit/s), liaison UART, watchdog, RTT
 ```
 
 ### 4.2 Tâches FreeRTOS

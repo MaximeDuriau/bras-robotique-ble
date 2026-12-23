@@ -510,6 +510,49 @@ static void test_aucun_servo_present(void)
     TEST_ASSERT_EQUAL_UINT(0U, fake.sends); /* une trame SYNC vide n'a pas de sens */
 }
 
+/* --- Écho et essai du port ------------------------------------------------------ */
+
+static void test_detection_de_l_echo(void)
+{
+    ouvrir(true, BANC);
+    bus.cfg.echo = false;
+    fake_bus_reply_frame(&fake, 1U, 0U, NULL, 0U); /* le servo 1 répond après l'écho */
+    TEST_ASSERT_EQUAL(SERVO_BUS_OK, servo_bus_detect_echo(&bus));
+    TEST_ASSERT_TRUE(bus.cfg.echo);
+    TEST_ASSERT_EQUAL(0U, fake_bus_unread(&fake)); /* sa réponse ne traîne pas */
+
+    ouvrir(false, BANC);
+    bus.cfg.echo = true;
+    TEST_ASSERT_EQUAL(SERVO_BUS_OK, servo_bus_detect_echo(&bus)); /* ligne muette */
+    TEST_ASSERT_FALSE(bus.cfg.echo);
+
+    bus.cfg.echo = true;
+    fake_bus_reply_frame(&fake, 1U, 0U, NULL, 0U); /* une réponse n'est pas un écho */
+    TEST_ASSERT_EQUAL(SERVO_BUS_OK, servo_bus_detect_echo(&bus));
+    TEST_ASSERT_FALSE(bus.cfg.echo);
+
+    bus.cfg.echo = true;
+    fake.fail_next_send = true;
+    TEST_ASSERT_EQUAL(SERVO_BUS_ERR_TX, servo_bus_detect_echo(&bus));
+    TEST_ASSERT_TRUE(bus.cfg.echo);
+    TEST_ASSERT_EQUAL(1U, bus.tx_errors);
+    TEST_ASSERT_EQUAL(SERVO_BUS_ERR_ARG, servo_bus_detect_echo(NULL));
+}
+
+static void test_boucle(void)
+{
+    ouvrir(true, 0U);
+    TEST_ASSERT_EQUAL(10U, servo_bus_loopback(&bus, 10U));
+    TEST_ASSERT_EQUAL(SERVO_BUS_LOOPBACK_LEN, fake.last_frame_len);
+    fake.fail_next_send = true;
+    TEST_ASSERT_EQUAL(9U, servo_bus_loopback(&bus, 10U));
+    fake.corrupt_echo = true;
+    TEST_ASSERT_EQUAL(0U, servo_bus_loopback(&bus, 10U));
+    ouvrir(false, 0U); /* fil débranché */
+    TEST_ASSERT_EQUAL(0U, servo_bus_loopback(&bus, 10U));
+    TEST_ASSERT_EQUAL(0U, servo_bus_loopback(NULL, 10U));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -546,5 +589,7 @@ int main(void)
     RUN_TEST(test_emission_qui_echoue);
     RUN_TEST(test_arguments_invalides);
     RUN_TEST(test_aucun_servo_present);
+    RUN_TEST(test_detection_de_l_echo);
+    RUN_TEST(test_boucle);
     return UNITY_END();
 }

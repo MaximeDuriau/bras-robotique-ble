@@ -5,7 +5,7 @@
  * Ce module enchaîne émission, écho éventuel et réception des réponses, avec un
  * délai maximal, et tient des compteurs d'erreurs par servo. Il ne touche jamais
  * au matériel : il passe par l'interface servo_bus_io_t, fournie par
- * bsp/bus_sci.c sur la carte et par un faux bus dans les tests sur PC.
+ * app/bus_sci.c sur la carte et par un faux bus dans les tests sur PC.
  *
  * Servos du bras : ID 1 à 6. Le bit (id - 1) d'un masque désigne le servo id,
  * comme le champ servos_ok de la télémétrie (doc 03).
@@ -150,6 +150,29 @@ servo_bus_status_t servo_bus_sync_read(servo_bus_t *bus, uint8_t addr, uint8_t l
  * @return SERVO_BUS_OK si tous les servos présents ont répondu, SERVO_BUS_ERR_MISSING sinon.
  */
 servo_bus_status_t servo_bus_detect(servo_bus_t *bus, uint8_t *found_mask);
+
+/** Taille des trames de servo_bus_loopback. */
+#define SERVO_BUS_LOOPBACK_LEN 64U
+
+/**
+ * @brief Cherche si la ligne renvoie l'écho, et règle cfg.echo en conséquence.
+ *
+ * Émet un PING vers l'ID 1. L'écho et la réponse d'un servo ne peuvent pas être confondus :
+ * l'octet INSTR (1) prend la place de l'octet ERREUR. Compteurs des servos inchangés.
+ *
+ * @return SERVO_BUS_OK, SERVO_BUS_ERR_ARG ou SERVO_BUS_ERR_TX (cfg.echo n'est alors pas modifié).
+ */
+servo_bus_status_t servo_bus_detect_echo(servo_bus_t *bus);
+
+/**
+ * @brief Essai du port sans servo : émission et réception reliées par un fil.
+ *
+ * Chaque trame de SERVO_BUS_LOOPBACK_LEN octets doit revenir identique. Ne pas appeler avec des
+ * servos branchés : les octets ne forment pas des instructions valides.
+ *
+ * @return Nombre de trames revenues intactes.
+ */
+uint32_t servo_bus_loopback(servo_bus_t *bus, uint32_t n_frames);
 
 /** @brief Compteurs d'un servo, ou NULL si id est hors 1..6. */
 const servo_bus_stats_t *servo_bus_stats(const servo_bus_t *bus, uint8_t id);

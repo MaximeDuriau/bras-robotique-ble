@@ -1,8 +1,8 @@
 /**
  * @file app.h
- * @brief Tâches FreeRTOS de la RA4E2 (doc 02 § 4.2), avec le faux bras de demo/.
+ * @brief Tâches FreeRTOS de la RA4E2 (doc 02 § 4.2), avec le faux bras de demo/ ou les vrais servos.
  *
- * Seul dossier, avec bsp/, qui dépend de FreeRTOS et de FSP. Il faut dans FSP :
+ * Seul dossier qui dépend de FreeRTOS et de FSP. Il faut dans FSP :
  * allocation statique, « Use Mutexes » activé, 5 priorités ou plus, tick à 1000 Hz.
  */
 #ifndef APP_H
@@ -31,6 +31,7 @@ typedef struct
     uint32_t periode_min_us;
     uint32_t periode_max_us;
     uint32_t commande_max_us;
+    uint32_t bus_max_us;    /**< Échanges avec les servos (EP-03 : < 3 000) ; 0 avec le faux bras */
     uint32_t verrou_max_us; /**< Plus longue attente du verrou par la tâche commande */
 
     /* Autres tâches */

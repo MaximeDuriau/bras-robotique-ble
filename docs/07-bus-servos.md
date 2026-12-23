@@ -37,6 +37,8 @@ Dans les deux cas, le pilote doit savoir **ignorer l'écho** éventuel : s'il le
 
 1 Mbit/s doit être obtenu avec une erreur inférieure à 2 % à partir de l'horloge du SCI. Le calculateur de débit de la configuration FSP donne l'erreur réelle. Si elle est trop grande : passer les servos à 500 kbit/s (registre `Baud_Rate`) et refaire le budget du § 6.
 
+**Réglage retenu** : SCI9 avec modulation du débit, 996 908 bit/s calculés par FSP, soit 0,31 % d'erreur.
+
 ## 2. Instructions
 
 | Code | Nom | Usage dans le projet |
@@ -93,6 +95,7 @@ LEN = (L + 1) × nombre_de_servos + 4
 | 40 | `Torque_Enable` | 1 | RAM | 1 = couple actif, 0 = relâché |
 | 41 | `Acceleration` | 1 | RAM | **0** : pas de rampe interne, c'est la RA4E2 qui fait la trajectoire |
 | 42 | `Goal_Position` | 2 | RAM | Consigne, écrite à chaque cycle par `SYNC_WRITE` |
+| 44 | `Goal_Time` | 2 | RAM | 0 : non utilisé (adresse et rôle à confirmer) |
 | 46 | `Goal_Velocity` | 2 | RAM | 0 = vitesse max (la trajectoire est imposée par la RA4E2) |
 | 48 | `Torque_Limit` | 2 | RAM | Réduit en DÉFAUT (30 %) et pour la pince |
 | 55 | `Lock` | 1 | RAM | 0 pour autoriser l'écriture en EEPROM, puis 1 |
@@ -121,12 +124,12 @@ Chaque écriture en EEPROM se fait entre `Lock = 0` et `Lock = 1`. L'EEPROM s'us
 
 ### 5.2 À chaque démarrage (firmware RA4E2)
 
-1. `PING` des ID 1 à 6 → `servos_detectes`.
-2. Lecture des positions.
-3. `Acceleration` = 0 et `Goal_Velocity` = 0 sur tous les servos.
-4. `Torque_Enable` = 0 : on démarre **relâché** (état RELACHE).
+1. `Torque_Enable` = 0 et `Acceleration` = 0 partout : on démarre **relâché**, même si les servos ont gardé leur couple pendant un redémarrage de la carte.
+2. Recherche de l'écho (§ 1.1), puis de nouveau l'étape 1.
+3. `PING` des ID 1 à 6 → `servos_detectes`. Un servo attendu qui ne répond pas donne `SERVO_MUET`.
+4. Lecture des positions.
 
-Au passage en MAINTIEN (ES-08) : `Goal_Position` = `Present_Position` pour chaque servo, **puis** `Torque_Enable` = 1.
+Au passage en MAINTIEN (ES-08), chaque servo reçoit **une seule trame acquittée** avec `Torque_Enable` = 1, `Acceleration` = 0 et `Goal_Position` = position mesurée. Une consigne envoyée à part par `SYNC_WRITE`, sans acquittement, pourrait se perdre : le servo sauterait vers une vieille consigne.
 
 ### 5.3 Conversions
 
@@ -150,12 +153,12 @@ Mise en œuvre : `servo/servo_conv.c`.
 
 | Échange | Octets | Durée estimée |
 |---|---|---|
-| `SYNC_WRITE` des 6 positions | 26 | 0,26 ms |
+| `SYNC_WRITE` des 6 servos : position, durée, vitesse et limite de couple | 62 | 0,62 ms |
 | `SYNC_READ` des 6 positions : requête | 14 | 0,14 ms |
 | `SYNC_READ` : 6 réponses de 8 octets | 48 | 0,48 ms |
 | Retournements de la ligne et délais de réponse (6 × ~20 µs, à mesurer) | — | ~0,12 ms |
 | `READ` du diagnostic d'un servo (11 octets) | 8 + 17 | 0,25 ms |
-| **Total par cycle** | | **≈ 1,3 ms** (objectif EP-03 : < 3 ms) |
+| **Total par cycle** | | **≈ 1,6 ms** (objectif EP-03 : < 3 ms, à mesurer) |
 
 ## 7. Pilote logiciel
 
@@ -163,13 +166,14 @@ Mise en œuvre : `servo/servo_conv.c`.
 |---|---|---|
 | `servo/feetech_frame.c` | Construction des trames d'instruction, analyse et vérification des réponses (en-tête, ID, longueur, checksum) | Oui |
 | `servo/servo_bus.c` | Transactions : `ping`, `read`, `write`, `sync_read`, `sync_write`, avec délai maximal et compteurs d'erreurs | Oui, avec un **faux bus** qui rejoue des réponses enregistrées |
-| `bsp/bus_sci.c` | Émission par DTC, `TEND` → libération de la ligne, réception avec délai maximal, notification de la tâche | Non (matériel) |
+| `taches/bras_servos.c` | Un cycle du bras : positions, consignes, couple, diagnostic tournant | Oui, avec **six faux servos** qui comprennent les trames (`tests/fakes/fake_servos.c`) |
+| `app/bus_sci.c` | SCI9 par interruptions, fin d'émission sur `TEND`, réception avec délai maximal, réveil de la tâche | Non (matériel) : essai `bus boucle` sur la carte |
 
 **Gestion des erreurs** : checksum faux, ID inattendu ou délai dépassé → compteur par servo. Trois échecs consécutifs sur un même servo → défaut `SERVO_MUET`.
 
 ### 7.1 Choix faits dans `servo_bus`
 
-- **Accès au matériel par trois fonctions** (`servo_bus_io_t`) : émettre (rend la main après `TEND`), recevoir N octets avec un délai maximal, vider la réception. `bsp/bus_sci.c` les fournira ; les tests utilisent un faux bus (`tests/fakes/fake_bus.c`) qui rejoue des réponses écrites à l'avance.
+- **Accès au matériel par trois fonctions** (`servo_bus_io_t`) : émettre (rend la main après `TEND`), recevoir N octets avec un délai maximal, vider la réception. `app/bus_sci.c` les fournit ; les tests utilisent un faux bus (`tests/fakes/fake_bus.c`) qui rejoue des réponses écrites à l'avance.
 - **Avant chaque émission**, la réception est vidée : un octet parasite ne peut pas être pris pour le début d'une réponse.
 - **Écho** (option `echo`) : les octets émis sont relus et comparés. Un écho absent ou différent (collision) donne `SERVO_BUS_ERR_ECHO`.
 - **Lecture d'une réponse en deux temps** : l'en-tête `FF FF ID LEN` (4 octets), puis exactement `LEN` octets. Si la somme de contrôle est fausse, la trame a quand même été lue en entier : on reste calé sur la suivante. Si l'en-tête ou la longueur sont faux, on ne sait plus où commence la trame suivante : tout est jeté.
@@ -177,6 +181,17 @@ Mise en œuvre : `servo/servo_conv.c`.
 - **`SYNC_READ`** : si un servo se tait, la réponse du suivant est quand même acceptée et le servo sauté est compté en échec.
 - **Servos absents** (pas dans `present_mask`) : jamais visés par les instructions `SYNC`, jamais déclarés muets.
 - Le compteur d'échecs consécutifs sature à 255 ; l'acquittement le remet à zéro, l'historique (`timeouts`, `frame_errors`) est gardé.
+
+### 7.2 Choix faits dans `bras_servos` et `bus_sci`
+
+- **Faux bras ou vrais servos** : un seul fichier, `app/choix_bras.h`. Tant que `BRAS_CALIBRE` vaut 0, les servos sont lus mais « maintien » est refusé.
+- **Le bus hors du verrou** : la tâche `commande` lit les positions, prend le verrou pour calculer, le rend, puis écrit. Les autres tâches n'attendent donc jamais le bus.
+- **Couple coupé réécrit à chaque cycle**, car `SYNC_WRITE` n'est pas acquitté. Les consignes et les limites le sont aussi.
+- **Servo muet** : son couple est considéré comme perdu et sa consigne devient sa propre position. S'il revient, il ne saute pas ; il faut repasser par RELACHE puis MAINTIEN. Limite connue : un servo qui redémarre en moins de 3 échecs n'est pas vu.
+- **Délai d'une réponse : 1 ms**. Six servos muets coûtent environ 7 ms par cycle, donc la période de 10 ms tient encore.
+- **Attente** : la tâche dort et l'interruption la réveille. Seule la fin d'un délai, plus courte qu'un tick, est attendue sur place.
+- **Interruptions plutôt que DTC** : 16 octets de tampon matériel, soit une interruption tous les 8 octets environ en réception. À revoir si la charge du processeur gêne.
+- **Tension** : la plus basse mesurée par les servos, en attendant l'ADC. L'arrêt d'urgence est donc vu comme `SERVO_MUET` pour l'instant.
 
 ## 8. Vecteurs de test
 

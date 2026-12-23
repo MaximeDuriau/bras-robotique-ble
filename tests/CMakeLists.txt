@@ -124,9 +124,10 @@ add_library(taches STATIC
     ${TACHES_DIR}/commande.c
     ${TACHES_DIR}/supervision.c
     ${TACHES_DIR}/console.c
+    ${TACHES_DIR}/bras_servos.c
 )
 target_include_directories(taches PUBLIC ${TACHES_DIR})
-target_link_libraries(taches PUBLIC liaison robot safety common)
+target_link_libraries(taches PUBLIC liaison servo robot safety common)
 target_compile_options(taches PRIVATE ${STRICT_WARNINGS})
 
 if(ENABLE_COVERAGE)
@@ -218,4 +219,5 @@ add_unit_test(test_commande)
 add_unit_test(test_supervision)
 add_unit_test(test_demo)
 add_unit_test(test_console)
+add_unit_test(test_bras_servos fakes/fake_servos.c)
 add_unit_test(test_rtt)

@@ -369,6 +369,63 @@ servo_bus_status_t servo_bus_detect(servo_bus_t *bus, uint8_t *found_mask)
     return ((*found_mask & presents) == presents) ? SERVO_BUS_OK : SERVO_BUS_ERR_MISSING;
 }
 
+servo_bus_status_t servo_bus_detect_echo(servo_bus_t *bus)
+{
+    size_t len = 0U;
+
+    if ((bus == NULL) || (trame_construite(feetech_build_ping(1U, bus->tx, sizeof bus->tx, &len)) != SERVO_BUS_OK))
+    {
+        return SERVO_BUS_ERR_ARG;
+    }
+
+    const servo_bus_io_t *io = &bus->cfg.io;
+    io->flush(io->ctx);
+    if (!io->send(io->ctx, bus->tx, len))
+    {
+        bus->tx_errors++;
+        return SERVO_BUS_ERR_TX;
+    }
+    const size_t n = io->receive(io->ctx, bus->rx, len, bus->cfg.timeout_us);
+    bus->cfg.echo = (n == len) && (memcmp(bus->rx, bus->tx, len) == 0);
+    if (bus->cfg.echo)
+    {
+        /* La réponse du servo 1, de même longueur, ne doit pas tomber dans la prochaine émission. */
+        (void)io->receive(io->ctx, bus->rx, len, bus->cfg.timeout_us);
+    }
+    return SERVO_BUS_OK;
+}
+
+uint32_t servo_bus_loopback(servo_bus_t *bus, uint32_t n_frames)
+{
+    uint32_t intactes = 0U;
+
+    if (bus == NULL)
+    {
+        return 0U;
+    }
+    const servo_bus_io_t *io = &bus->cfg.io;
+    for (uint32_t k = 0U; k < n_frames; k++)
+    {
+        for (size_t i = 0U; i < SERVO_BUS_LOOPBACK_LEN; i++)
+        {
+            /* 37 est impair : toutes les valeurs passent, et chaque trame diffère de la précédente. */
+            bus->tx[i] = (uint8_t)((((uint32_t)i * 37U) + k) & 0xFFU);
+        }
+        io->flush(io->ctx);
+        if (!io->send(io->ctx, bus->tx, SERVO_BUS_LOOPBACK_LEN))
+        {
+            bus->tx_errors++;
+            continue;
+        }
+        const size_t n = io->receive(io->ctx, bus->rx, SERVO_BUS_LOOPBACK_LEN, bus->cfg.timeout_us);
+        if ((n == SERVO_BUS_LOOPBACK_LEN) && (memcmp(bus->rx, bus->tx, SERVO_BUS_LOOPBACK_LEN) == 0))
+        {
+            intactes++;
+        }
+    }
+    return intactes;
+}
+
 const servo_bus_stats_t *servo_bus_stats(const servo_bus_t *bus, uint8_t id)
 {
     if ((bus == NULL) || !id_valide(id))

@@ -375,6 +375,56 @@ static void test_texte_liaison(void)
     TEST_ASSERT_EQUAL_STRING("", tampon);
 }
 
+static void test_bus(void)
+{
+    con_interpreter("bus", &o);
+    TEST_ASSERT_EQUAL(CON_BUS, o.type);
+    con_interpreter("BUS boucle", &o);
+    TEST_ASSERT_EQUAL(CON_BUS_BOUCLE, o.type);
+    refusee("bus fil", "usage : bus");
+    refusee("bus boucle 3", "usage : bus");
+
+    static servo_bus_t bus;
+    memset(&bus, 0, sizeof bus);
+    con_texte_init(&txt, tampon, sizeof tampon);
+    con_ajouter_bus(&txt, &bus, 0U, 1U);
+    TEST_ASSERT_EQUAL_STRING("servos trouvés    aucun\n"
+                             "écho              non\n"
+                             "erreurs           port 1, émission 0\n",
+                             tampon);
+
+    bus.cfg.echo = true;
+    bus.cfg.present_mask = 0x06U; /* 2 et 3 attendus, 2 seulement trouvé */
+    bus.tx_errors = 9U;
+    bus.stats[1].responses = 10U;
+    bus.stats[1].last_error = 32U;
+    bus.stats[2].timeouts = 11U;
+    bus.stats[2].frame_errors = 12U;
+    con_texte_init(&txt, tampon, sizeof tampon);
+    con_ajouter_bus(&txt, &bus, 0x02U, 0U);
+    TEST_ASSERT_EQUAL_STRING("servos trouvés    2 \n"
+                             "écho              oui\n"
+                             "erreurs           port 0, émission 9\n"
+                             "servo 2           réponses 10, silences 0, trames fausses 0, code d'erreur 32\n"
+                             "servo 3           réponses 0, silences 11, trames fausses 12, code d'erreur 0\n",
+                             tampon);
+    con_texte_init(&txt, tampon, sizeof tampon);
+    con_ajouter_bus(&txt, NULL, 0U, 0U);
+    TEST_ASSERT_EQUAL_STRING("", tampon);
+
+    con_ajouter_boucle(&txt, 50U, 50U, 33000U);
+    TEST_ASSERT_EQUAL_STRING("trames intactes   50 sur 50\n"
+                             "une trame         660 us   (sur la ligne : 640)\n"
+                             "ok : le port du bus marche\n",
+                             tampon);
+    con_texte_init(&txt, tampon, sizeof tampon);
+    con_ajouter_boucle(&txt, 49U, 50U, 33000U);
+    TEST_ASSERT_NOT_NULL(strstr(tampon, "échec : relie D11 à D12"));
+    con_texte_init(&txt, tampon, sizeof tampon);
+    con_ajouter_boucle(&txt, 0U, 0U, 0U);
+    TEST_ASSERT_NOT_NULL(strstr(tampon, "échec"));
+}
+
 static void test_causes_reset(void)
 {
     static const struct
@@ -489,7 +539,7 @@ static void test_aide(void)
 {
     static const char *const NOMS[] = {"maintien", "relache", "aller", "pose",    "ligne", "repos", "pince",
                                        "jog",      "stop",    "acquitter", "seq", "bloquer", "geler", "demo", "etat",
-                                       "stats",    "ping",    "aide",  "liaison"};
+                                       "stats",    "ping",    "aide",  "liaison", "bus"};
     for (size_t i = 0U; i < (sizeof NOMS / sizeof NOMS[0]); i++)
     {
         TEST_ASSERT_NOT_NULL_MESSAGE(strstr(con_aide(), NOMS[i]), NOMS[i]);
@@ -672,5 +722,6 @@ int main(void)
     RUN_TEST(test_du_texte_au_bras);
     RUN_TEST(test_jog_jusqu_au_bras);
     RUN_TEST(test_pointeurs_nuls);
+    RUN_TEST(test_bus);
     return UNITY_END();
 }

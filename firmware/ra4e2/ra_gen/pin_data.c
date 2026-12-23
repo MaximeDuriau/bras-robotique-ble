@@ -48,7 +48,7 @@ const ioport_pin_cfg_t g_bsp_pin_cfg_data[] =
           | (uint32_t) IOPORT_PERIPHERAL_SCI1_3_5_7_9) },
 
   { .pin = BSP_IO_PORT_01_PIN_10, .pin_cfg = ((uint32_t) IOPORT_CFG_DRIVE_HIGH | (uint32_t) IOPORT_CFG_PERIPHERAL_PIN
-          | (uint32_t) IOPORT_PERIPHERAL_SCI1_3_5_7_9) },
+          | (uint32_t) IOPORT_CFG_PULLUP_ENABLE | (uint32_t) IOPORT_PERIPHERAL_SCI1_3_5_7_9) },
 
   { .pin = BSP_IO_PORT_01_PIN_11, .pin_cfg = ((uint32_t) IOPORT_CFG_PORT_DIRECTION_INPUT) },
 

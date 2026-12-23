@@ -60,8 +60,8 @@ flowchart LR
 
 | Signal | Périphérique | Direction | Broche | Remarques |
 |---|---|---|---|---|
-| `BUS_TX` | SCI9 TXD | Sortie | P109 = D11 (prévu) | Vers la carte d'adaptation, 1 Mbit/s |
-| `BUS_RX` | SCI9 RXD | Entrée | P110 = D12 (prévu) | Depuis la carte d'adaptation |
+| `BUS_TX` | SCI9 TXD | Sortie | P109 = D11 | Vers la carte d'adaptation, 1 Mbit/s |
+| `BUS_RX` | SCI9 RXD | Entrée | P110 = D12 | Depuis la carte d'adaptation. Tirage interne activé |
 | `BUS_DIR` | GPIO | Sortie | À définir | **Seulement** avec un tampon 3 états fait maison (doc 07 § 1.1) |
 | `LINK_TX` | SCI0 TXD | Sortie | P411 = D1 | Vers RX de la WB09KE |
 | `LINK_RX` | SCI0 RXD | Entrée | P410 = D0 | Depuis TX de la WB09KE. Tirage interne activé : pas d'erreur quand rien n'est branché |
@@ -100,7 +100,7 @@ Sur la Nucleo, **D0 et D1 ne sont pas reliées** au microcontrôleur d'origine (
 
 La RA4E2 n'a que **deux SCI** : SCI0 et SCI9, chacun avec 16 octets de tampon matériel. SCI0 sert à la liaison, SCI9 au bus servos. SCI0 sort aussi sur le Pmod 2 et SCI9 sur le Pmod 1 : ne rien brancher d'autre sur ces deux connecteurs. Broches confirmées par le manuel de la carte (R20UT5148, tableau 8 et figure 13) ; SCI0 essayé sur la carte.
 
-**À vérifier avant de brancher le bus servos** : P109 (D11) est aussi reliée à la sonde de débogage par le pont E33, fermé d'origine (TDO, manuel § 4). Il faudra s'assurer que la sonde ne force pas cette ligne, sinon couper E33.
+**Pont E33** : P109 (D11) est aussi reliée à la sonde de débogage par le pont E33, fermé d'origine (TDO, manuel § 4). La sonde ne gêne pas : l'essai `bus boucle` ([mode d'emploi](../firmware/ra4e2/README.md)) a réussi le 23/12/2026 avec E33 fermé et le débogueur branché. Ne pas couper E33.
 
 **Diviseur de tension `V_SERVO`**
 
@@ -117,7 +117,7 @@ V_adc = V_servo × 3,3 k / (10 k + 3,3 k) = V_servo × 0,248
 
 L'entrée ADC garde une large marge, même en cas d'erreur d'alimentation. Le condensateur de 100 nF filtre les parasites des servos. Seuil d'arrêt d'urgence : V_servo < 30 % de la tension nominale, soit environ 2,2 V.
 
-**Budget du bus** : voir la [doc 07 § 6](07-bus-servos.md#6-budget-temporel) (≈ 1,3 ms par cycle de 10 ms).
+**Budget du bus** : voir la [doc 07 § 6](07-bus-servos.md#6-budget-temporel) (≈ 1,6 ms par cycle de 10 ms).
 
 ## 6. Documents de référence
 

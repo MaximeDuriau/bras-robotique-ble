@@ -106,5 +106,11 @@ Une entrée par séance : ce qui a été fait, les problèmes rencontrés et leu
   - **Réessayé sur la carte avec la 0.3.1 : réussi.** À la fermeture de l'interface, `STOP` arrive, puis la WB09KE voit que le client n'écoute plus. Le bras s'arrête en moins de 2 s, alors que Windows garde encore la connexion plus de 10 s.
   - Reste à essayer : la protection de la WB09KE seule, sans le `STOP` de l'interface (navigateur tué par le Gestionnaire des tâches).
 - « Nos réglages refusés » ne s'affiche plus une fois les bons réglages en service. Version WB09KE : 0.3.1.
+- **Pilote du bus des servos écrit** (`app/bus_sci`, `taches/bras_servos`), sur SCI9 à 1 Mbit/s. Le faux bras reste le choix par défaut (`app/choix_bras.h`).
+  - Console : `bus` cherche les servos, `bus boucle` essaie le port avec un fil entre D11 et D12.
+  - Trouvé par un test : la consigne et le couple partaient dans deux trames, et la première n'est pas acquittée. Perdue, elle aurait fait sauter le servo. Ils partent maintenant ensemble.
+  - 21 tests de plus, 17 bugs injectés, tous détectés. Compilé avec le faux bras et avec les vrais servos.
+  - **Port essayé sur la carte : réussi.** Fil entre D11 et D12 : 50 trames intactes sur 50, 699 µs par trame dont 640 sur la ligne. Sans le fil : 0 sur 50, comme attendu. Le cycle de commande n'est pas dérangé (9 977 à 10 023 µs).
+  - Cet essai ne prouve pas le débit exact : l'émission et la réception ont la même horloge. À vérifier avec un vrai servo ou l'analyseur logique.
 - **Suite** : commander le reste de l'étape 1 (2 × STS3215M 1:345 7,4 V, carte d'adaptation, arrêt d'urgence, analyseur logique). Sans matériel :
-  - les pilotes de la RA4E2 : SCI pour le bus servos, réveil par GPT.
+  - le réveil par GPT et la mesure de la tension (ADC).

@@ -248,10 +248,40 @@
       <property id="module.driver.uart.tei_ipl" value="board.icu.common.irq.priority5"/>
       <property id="module.driver.uart.eri_ipl" value="board.icu.common.irq.priority5"/>
     </module>
+    <module id="module.driver.uart_on_sci_uart.1">
+      <property id="module.driver.uart.name" value="g_uart_servos"/>
+      <property id="module.driver.uart.channel" value="9"/>
+      <property id="module.driver.uart.data_bits" value="module.driver.uart.data_bits.data_bits_8"/>
+      <property id="module.driver.uart.parity" value="module.driver.uart.parity.parity_off"/>
+      <property id="module.driver.uart.stop_bits" value="module.driver.uart.stop_bits.stop_bits_1"/>
+      <property id="module.driver.uart.baud" value="1000000"/>
+      <property id="module.driver.uart.baudrate_modulation" value="module.driver.uart.baudrate_modulation.enabled"/>
+      <property id="module.driver.uart.baudrate_max_err" value="2"/>
+      <property id="module.driver.uart.flow_control" value="module.driver.uart.flow_control.rts"/>
+      <property id="module.driver.uart.pin_control_port" value="module.driver.uart.pin_control_port.PORT_DISABLE"/>
+      <property id="module.driver.uart.pin_control_pin" value="module.driver.uart.pin_control_pin.PIN_DISABLE"/>
+      <property id="module.driver.uart.clk_src" value="module.driver.uart.clk_src.int_clk"/>
+      <property id="module.driver.uart.rx_edge_start" value="module.driver.uart.rx_edge_start.falling_edge"/>
+      <property id="module.driver.uart.noisecancel_en" value="module.driver.uart.noisecancel_en.disabled"/>
+      <property id="module.driver.uart.rx_fifo_trigger" value="module.driver.uart.rx_fifo_trigger.eight"/>
+      <property id="module.driver.uart.irda.ire" value="module.driver.uart.irda.ire.disabled"/>
+      <property id="module.driver.uart.irda.irrxinv" value="module.driver.uart.irda.irrxinv.disabled"/>
+      <property id="module.driver.uart.irda.irtxinv" value="module.driver.uart.irda.irtxinv.disabled"/>
+      <property id="module.driver.uart.rs485.de_enable" value="module.driver.uart.rs485.de_enable.disabled"/>
+      <property id="module.driver.uart.rs485.de_polarity" value="module.driver.uart.rs485.de_polarity.high"/>
+      <property id="module.driver.uart.rs485.de_port_number" value="module.driver.uart.rs485.de_port_number.PORT_DISABLE"/>
+      <property id="module.driver.uart.rs485.de_pin_number" value="module.driver.uart.rs485.de_pin_number.PIN_DISABLE"/>
+      <property id="module.driver.uart.callback" value="bus_sci_rappel"/>
+      <property id="module.driver.uart.rxi_ipl" value="board.icu.common.irq.priority5"/>
+      <property id="module.driver.uart.txi_ipl" value="board.icu.common.irq.priority5"/>
+      <property id="module.driver.uart.tei_ipl" value="board.icu.common.irq.priority5"/>
+      <property id="module.driver.uart.eri_ipl" value="board.icu.common.irq.priority5"/>
+    </module>
     <context id="_hal.0">
       <stack module="module.driver.ioport_on_ioport.0"/>
       <stack module="module.middleware.rm_freertos_port.0"/>
       <stack module="module.driver.uart_on_sci_uart.0"/>
+      <stack module="module.driver.uart_on_sci_uart.1"/>
     </context>
     <context id="rtos.awsfreertos.thread.0">
       <property id="_symbol" value="demarrage_thread"/>
@@ -381,6 +411,7 @@
       <configSetting altId="p110.sci9.rxd9" configurationId="p110"/>
       <configSetting altId="p110.gpio_speed.gpio_speed_h" configurationId="p110.gpio_drivecapacity"/>
       <configSetting altId="p110.gpio_mode.gpio_mode_peripheral" configurationId="p110.gpio_mode"/>
+      <configSetting altId="p110.gpio_pupd.gpio_pupd_ip_up" configurationId="p110.gpio_pupd"/>
       <configSetting altId="p111.input" configurationId="p111"/>
       <configSetting altId="p111.gpio_mode.gpio_mode_in" configurationId="p111.gpio_mode"/>
       <configSetting altId="p113.input" configurationId="p113"/>
@@ -432,7 +463,7 @@
       <configSetting altId="sci0.pairing.b" configurationId="sci0.pairing"/>
       <configSetting altId="sci0.rxd0.p410" configurationId="sci0.rxd0"/>
       <configSetting altId="sci0.txd0.p411" configurationId="sci0.txd0"/>
-      <configSetting altId="sci9.mode.simplei2c.b" configurationId="sci9.mode"/>
+      <configSetting altId="sci9.mode.asynchronousuart.b" configurationId="sci9.mode"/>
       <configSetting altId="sci9.pairing.b" configurationId="sci9.pairing"/>
       <configSetting altId="sci9.rxd9.p110" configurationId="sci9.rxd9"/>
       <configSetting altId="sci9.txd9.p109" configurationId="sci9.txd9"/>
