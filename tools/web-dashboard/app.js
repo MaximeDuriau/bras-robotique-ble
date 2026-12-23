@@ -601,6 +601,11 @@ function stop() {
   arreterJog();
   commander('commande', () => P.encoderCommande(COMMANDE.STOP), 'STOP', { urgent: true });
 }
+// Page fermée ou rechargée pendant un mouvement : ne pas laisser le bras finir seul. La Nucleo
+// l'arrête aussi d'elle-même quand la page n'écoute plus ; ceci est une sécurité de plus.
+window.addEventListener('pagehide', () => {
+  if (transport && [ETAT.MOUVEMENT, ETAT.MANUEL].includes(mesure?.etat)) stop();
+});
 const activerCouple = () => commander('mode', () => P.encoderMode(2), 'Activer le couple');
 const acquitter = () => commander('commande', () => P.encoderCommande(COMMANDE.ACQUITTER), 'Acquitter le défaut');
 

@@ -96,7 +96,15 @@ Une entrée par séance : ce qui a été fait, les problèmes rencontrés et leu
 - **Premier essai du Bluetooth sur les cartes**, depuis l'interface PC et avec le faux bras : **réussi**. Couple, jog, pince, mouvement et STOP en plein trajet fonctionnent.
   - 1 751 notifications en 70 s environ, 0 sautée ; liaison série : 0 trame perdue, 0 erreur CRC, 0 réémission.
   - Réglages obtenus avec Windows : échange toutes les 40 ms, coupure vue en 1 s, donc ceux demandés (doc 04 § 1).
-  - À corriger : la ligne « nos réglages refusés » s'affiche alors que ces réglages sont en service.
   - Reste à essayer : couper la connexion pendant un mouvement (le client est parti bras immobile), les réglages, les programmes et la ligne droite.
+
+## 23/12/2026
+
+- **Essai de coupure pendant un mouvement** (vitesse à 10 %) : le bras s'arrête bien au départ du client, à −22,7° pour une cible à −32°.
+  - **Défaut trouvé** : après la fermeture de l'interface, Windows garde la connexion. Les notifications se sont arrêtées environ 12 s avant la déconnexion (450 au lieu de 800, 0 sautée), et le bras continuait seul pendant ce temps.
+  - **Corrigé** : se désabonner de la télémétrie articulaire compte maintenant comme un départ. L'interface envoie aussi `STOP` si on la ferme pendant un mouvement. 1 test de plus, 9 bugs injectés, tous détectés.
+  - **Réessayé sur la carte avec la 0.3.1 : réussi.** À la fermeture de l'interface, `STOP` arrive, puis la WB09KE voit que le client n'écoute plus. Le bras s'arrête en moins de 2 s, alors que Windows garde encore la connexion plus de 10 s.
+  - Reste à essayer : la protection de la WB09KE seule, sans le `STOP` de l'interface (navigateur tué par le Gestionnaire des tâches).
+- « Nos réglages refusés » ne s'affiche plus une fois les bons réglages en service. Version WB09KE : 0.3.1.
 - **Suite** : commander le reste de l'étape 1 (2 × STS3215M 1:345 7,4 V, carte d'adaptation, arrêt d'urgence, analyseur logique). Sans matériel :
   - les pilotes de la RA4E2 : SCI pour le bus servos, réveil par GPT.

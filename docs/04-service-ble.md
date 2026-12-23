@@ -31,6 +31,8 @@
 | Réaction de la tâche `supervision` | 20 ms |
 | **Total avant le début de l'arrêt contrôlé** | **≈ 1,1 s** |
 
+Fermer la page web ne coupe pas tout de suite la connexion : Windows l'a gardée environ 12 s de plus (mesuré le 23/12/2026). Il coupe par contre les abonnements. La WB09KE traite donc **l'arrêt de l'abonnement à la télémétrie articulaire comme un départ du client**. Un réabonnement ou une commande valide compte comme un retour.
+
 En pilotage manuel, l'homme mort (ES-04) arrête le bras bien avant : 200 ms après le dernier `JOG` reçu.
 
 ## 2. Service GATT « Robot Arm »
@@ -96,7 +98,7 @@ Chaque caractéristique porte un descripteur de description (*Characteristic Use
 2. Elle envoie `GET_INFO` puis `GET_PARAMS` pour rafraîchir ses valeurs mémorisées.
 3. Le client s'abonne aux deux télémétries et au « Statut passerelle ».
 
-**À la déconnexion**
+**À la déconnexion**, ou quand le client se désabonne de la télémétrie articulaire (étapes 1 et 2)
 1. Le bit « client BLE connecté » repasse à 0 : si le bras bouge sur ordre de la liaison, la RA4E2 fait un arrêt contrôlé puis tient la position (ES-03).
 2. Les commandes en attente sont annulées, **y compris celle en cours** : réémise après le départ du client, elle ferait bouger le bras sans personne aux commandes.
 3. La WB09KE relance l'advertising rapide.

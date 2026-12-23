@@ -45,7 +45,7 @@ Sans le lanceur (autre système, Android) : `python -m http.server 8765 --bind 1
 - Interface, dans un navigateur : poignée 3D, mouvement, STOP en plein trajet, jog à la souris et au clavier, réglages refusés hors bornes, perte des mesures, déconnexion.
 - `ble.js`, avec un faux Bluetooth lent : jamais deux opérations à la fois, ordres en attente annulés par STOP.
 
-Avec les deux cartes et le faux bras de la RA4E2, en Bluetooth depuis un PC (22/12/2026) : connexion, couple, jog, pince, mouvement, STOP en plein trajet. Reste à essayer : coupure de la connexion pendant un mouvement, réglages, programmes, ligne droite.
+Avec les deux cartes et le faux bras de la RA4E2, en Bluetooth depuis un PC (22/12/2026) : connexion, couple, jog, pince, mouvement, STOP en plein trajet, fermeture de l'interface pendant un mouvement (23/12/2026). Reste à essayer : réglages, programmes, ligne droite.
 
 ## Valeurs provisoires
 

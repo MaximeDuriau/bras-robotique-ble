@@ -398,6 +398,65 @@ static void test_depart_du_client(void)
     rien_a_notifier();
 }
 
+static void client_annonce(uint8_t attendu)
+{
+    paquet_t paquet;
+    TEST_ASSERT_TRUE(pas_prochain(&p, t, &paquet)); /* tout de suite, sans attendre les 100 ms */
+    TEST_ASSERT_EQUAL_HEX8(MSG_HEARTBEAT, paquet.type);
+    TEST_ASSERT_EQUAL_HEX8(attendu, paquet.payload[0]);
+    TEST_ASSERT_EQUAL(attendu != 0U, s.present);
+}
+
+/* Page web fermée : Windows coupe les abonnements, mais garde la connexion. */
+static void test_client_qui_n_ecoute_plus(void)
+{
+    msg_commande_t cmd;
+    TEST_ASSERT_TRUE(s.present); /* connecté, même sans jamais s'abonner */
+    srv_abonner(&s, SRV_TELE_ARTICULAIRE, false); /* ne l'était pas : rien ne change */
+    TEST_ASSERT_TRUE(s.present);
+    srv_abonner(&s, SRV_TELE_ARTICULAIRE, true);
+    srv_abonner(&s, SRV_TELE_POSE, true);
+    srv_abonner(&s, SRV_TELE_POSE, false); /* une autre caractéristique ne compte pas */
+    TEST_ASSERT_TRUE(s.present);
+
+    TEST_ASSERT_EQUAL_HEX8(SRV_OK, ECRIRE(SRV_COMMANDE, 4));
+    srv_abonner(&s, SRV_TELE_ARTICULAIRE, false);
+    TEST_ASSERT_TRUE(s.connecte);
+    client_annonce(0U);
+    while (prochaine(&cmd))
+    {
+        TEST_ASSERT_NOT_EQUAL(MSG_HOME, cmd.type); /* annulé */
+        acquitter(cmd.seq);
+    }
+
+    srv_abonner(&s, SRV_TELE_ARTICULAIRE, true); /* page rouverte */
+    client_annonce(1U);
+    srv_abonner(&s, SRV_TELE_ARTICULAIRE, false);
+    client_annonce(0U);
+    while (prochaine(&cmd))
+    {
+        acquitter(cmd.seq);
+    }
+
+    TEST_ASSERT_EQUAL_HEX8(SRV_VALEUR, ECRIRE(SRV_COMMANDE, 9)); /* refusée : pas un retour */
+    TEST_ASSERT_FALSE(s.present);
+    TEST_ASSERT_EQUAL_HEX8(SRV_OK, ECRIRE(SRV_COMMANDE, 4)); /* un client sans abonnement commande */
+    client_annonce(1U);
+    bool parti = false;
+    while (prochaine(&cmd))
+    {
+        parti = parti || (cmd.type == MSG_HOME);
+        acquitter(cmd.seq);
+    }
+    TEST_ASSERT_TRUE(parti);
+
+    srv_connexion(&s, false);
+    srv_abonner(&s, SRV_TELE_ARTICULAIRE, true); /* sans connexion : personne */
+    TEST_ASSERT_FALSE(s.present);
+    (void)ECRIRE(SRV_COMMANDE, 4);
+    TEST_ASSERT_FALSE(s.present);
+}
+
 static void test_nouveau_client_compteurs_a_zero(void)
 {
     uint8_t v[SRV_VALEUR_MAX];
@@ -455,6 +514,7 @@ int main(void)
     RUN_TEST(test_radio_en_retard);
     RUN_TEST(test_statut_notifie_aux_changements);
     RUN_TEST(test_depart_du_client);
+    RUN_TEST(test_client_qui_n_ecoute_plus);
     RUN_TEST(test_nouveau_client_compteurs_a_zero);
     RUN_TEST(test_pointeurs_nuls);
     return UNITY_END();

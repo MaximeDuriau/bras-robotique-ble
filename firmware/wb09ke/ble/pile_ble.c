@@ -329,6 +329,12 @@ static void deconnecte(uint16_t poignee, uint8_t raison)
     srv_connexion(srv, false);
 }
 
+static bool reglages_obtenus(void)
+{
+    return (etat.coupure == CONN_COUPURE) && (etat.intervalle >= CONN_INTERVAL_MIN) &&
+           (etat.intervalle <= CONN_INTERVAL_MAX);
+}
+
 /* Une coupure détectée en 1 s arrête le bras plus tôt (ES-03). Le client peut refuser. */
 static void negocier(uint32_t maintenant)
 {
@@ -337,7 +343,7 @@ static void negocier(uint32_t maintenant)
         return;
     }
     negocie = true;
-    if ((etat.coupure != CONN_COUPURE) || (etat.intervalle < CONN_INTERVAL_MIN) || (etat.intervalle > CONN_INTERVAL_MAX))
+    if (!reglages_obtenus())
     {
         (void)aci_l2cap_connection_parameter_update_req(connexion, CONN_INTERVAL_MIN, CONN_INTERVAL_MAX, 0, CONN_COUPURE);
     }
@@ -456,6 +462,10 @@ static void evenement_le(const hci_le_meta_event *evt)
         {
             etat.intervalle = e->Connection_Interval;
             etat.coupure = e->Supervision_Timeout;
+            if (reglages_obtenus())
+            {
+                etat.refuse = false; /* Windows refuse d'abord, puis les applique quand même */
+            }
             etat.changements++;
         }
         break;

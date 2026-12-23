@@ -20,6 +20,13 @@ static bool valide(const service_t *s, srv_carac_t carac)
     return (s != NULL) && (s->passerelle != NULL) && ((unsigned)carac < (unsigned)SRV_NB);
 }
 
+/* La RA4E2 arrête le mouvement en cours quand le client n'est plus là (ES-03). */
+static void presence(service_t *s, bool present)
+{
+    s->present = present;
+    pas_client(s->passerelle, present);
+}
+
 void srv_connexion(service_t *s, bool connecte)
 {
     if (!valide(s, SRV_MODE))
@@ -34,13 +41,17 @@ void srv_connexion(service_t *s, bool connecte)
         s->notifiees = 0U;
         s->sautees = 0U;
     }
-    pas_client(s->passerelle, connecte);
+    presence(s, connecte);
 }
 
 void srv_abonner(service_t *s, srv_carac_t carac, bool actif)
 {
     if (valide(s, carac))
     {
+        if ((carac == SRV_TELE_ARTICULAIRE) && s->connecte && (actif || s->abonne[carac]))
+        {
+            presence(s, actif);
+        }
         s->abonne[carac] = actif;
         /* Le statut change rarement : le client reçoit tout de suite la valeur du moment. */
         s->due[carac] = actif && (carac == SRV_STATUT);
@@ -125,6 +136,10 @@ srv_code_t srv_ecrire(service_t *s, srv_carac_t carac, const uint8_t *octets, si
     if (!s->passerelle->joignable)
     {
         return SRV_INJOIGNABLE;
+    }
+    if (s->connecte)
+    {
+        presence(s, true); /* avant d'envoyer : un retour annule ce qui attendait */
     }
     const bool accepte =
         (cmd.type == MSG_JOG) ? pas_jog(s->passerelle, &cmd.u.jog) : pas_commander(s->passerelle, &cmd);

@@ -125,6 +125,18 @@ static void afficher_ble(char *ligne, size_t taille)
     }
 }
 
+/* Windows peut garder la connexion après la fermeture de la page : le départ se voit ici d'abord. */
+static void afficher_presence(void)
+{
+    static bool absent;
+    const bool maintenant_absent = service.connecte && !service.present;
+    if (maintenant_absent && !absent)
+    {
+        pc_ecrire("Bluetooth : le client n'écoute plus, le bras s'arrête\r\n");
+    }
+    absent = maintenant_absent;
+}
+
 static void afficher(uint32_t maintenant)
 {
     static uint32_t t_clignote;
@@ -144,6 +156,7 @@ static void afficher(uint32_t maintenant)
         pc_ecrire(ligne);
     }
     afficher_ble(ligne, sizeof ligne);
+    afficher_presence();
     if (service.connecte)
     {
         (void)BSP_LED_On(LED_BLUE);

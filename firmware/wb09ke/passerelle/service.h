@@ -27,7 +27,7 @@ extern "C" {
 /** Version du programme de la WB09KE, dans « Informations ». */
 #define SRV_VERSION_MAJEURE   0U
 #define SRV_VERSION_MINEURE   3U
-#define SRV_VERSION_CORRECTIF 0U
+#define SRV_VERSION_CORRECTIF 1U
 
 /** Dans l'ordre des UUID : b4850002 pour la première, b485000d pour la dernière. */
 typedef enum
@@ -64,6 +64,7 @@ typedef struct
 {
     passerelle_t *passerelle;
     bool connecte;
+    bool present; /**< Connecté, et n'a pas cessé d'écouter : voir srv_abonner() */
     uint32_t notifiees;
     uint32_t sautees; /**< Télémétries remplacées avant d'avoir pu partir */
 
@@ -83,7 +84,13 @@ void srv_init(service_t *s, passerelle_t *passerelle);
  */
 void srv_connexion(service_t *s, bool connecte);
 
-/** @brief Le client active ou coupe les notifications d'une caractéristique (descripteur CCCD). */
+/**
+ * @brief Le client active ou coupe les notifications d'une caractéristique (descripteur CCCD).
+ *
+ * Se désabonner de la télémétrie articulaire compte comme un départ : quand on ferme la page web,
+ * Windows coupe les abonnements tout de suite, mais garde la connexion une dizaine de secondes.
+ * Se réabonner ou écrire une commande valide compte comme un retour.
+ */
 void srv_abonner(service_t *s, srv_carac_t carac, bool actif);
 
 /** @brief Écriture par le client. SRV_OK : transmis à la RA4E2, qui peut encore refuser. */
