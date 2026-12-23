@@ -45,7 +45,7 @@ Tout le logiciel est écrit pour **6 servos**, mais la liste des servos présent
 1. **`servo/feetech_frame`** : construction et analyse des trames, avec tests sur PC (vecteurs de la [doc 07 § 8](07-bus-servos.md#8-vecteurs-de-test)).
 2. **Pilote du bus** sur la RA4E2 : SCI à 1 Mbit/s (vérifier PO-5), gestion de la direction et de l'écho, délai maximal. Vérifier les trames à l'analyseur logique (décodage UART dans PulseView).
 3. **Console** : `ping`, `lire <id>`, `couple <id> on|off`, `aller <id> <angle>`. *La console existe ([mode d'emploi](../firmware/ra4e2/README.md#piloter-le-bras-depuis-le-pc)) et pilote le bras entier ; restent les commandes par servo, avec le vrai bus.*
-4. **Architecture FreeRTOS** : cycle de commande à 100 Hz réveillé par un GPT, `SYNC_READ` + `SYNC_WRITE`, diagnostic tournant. Mesurer période, gigue et durée du bus sur `DBG_CYCLE` / `DBG_BUS`.
+4. **Architecture FreeRTOS** : cycle de commande à 100 Hz réveillé par un GPT, `SYNC_READ` + `SYNC_WRITE`, diagnostic tournant. Mesurer période, gigue et durée du bus sur `DBG_CYCLE` / `DBG_BUS`. *Le réveil par GPT est essayé sur la carte avec le faux bras ; restent les vrais servos et les mesures à l'analyseur logique.*
 5. **Trajectoire articulaire synchronisée** (profil quintique), durée minimale, butées logicielles, avec tests sur PC.
 6. **Machine à états** RELACHE / MAINTIEN / MOUVEMENT, activation du couple sans saut (ES-08), pince avec limite de couple.
 7. **Arrêt d'urgence** câblé et détecté par l'ADC (ES-10). *La mesure et la détection sont écrites, testées sur PC et essayées sur la carte avec un fil ; restent le diviseur et le câblage du bouton.*

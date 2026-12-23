@@ -15,7 +15,7 @@
  * Le bus des servos appartient à la tâche `commande`, hors du verrou : un échange dure environ
  * 2 ms. Avec le faux bras (choix_bras.h), le bus est libre et la console peut l'essayer.
  *
- * Provisoire : `commande` est cadencée par le tick FreeRTOS (1 ms), pas encore par un GPT.
+ * `commande` est réveillée par un timer matériel (cadence.h), les autres tâches par le tick de FreeRTOS.
  */
 #include "app.h"
 
@@ -27,6 +27,7 @@
 #include "bras_simule.h"
 #include "bsp_api.h"
 #include "bus_sci.h"
+#include "cadence.h"
 #include "cause_reset.h"
 #include "choix_bras.h"
 #include "commande.h"
@@ -55,7 +56,6 @@
 #define PRIO_MESURES     1U
 #define PRIO_CONSOLE     1U
 
-#define PERIODE_COMMANDE_MS 10U
 #define PERIODE_MESURES_MS  20U
 #define DECALAGE_LIAISON_MS 9U /* pire cas : le calcul d'une ligne droite tombe sur le réveil de `commande` */
 #define PILE_MOTS           384U
@@ -166,14 +166,19 @@ static void led(uint32_t n, bool allumee)
 static void tache_commande(void *arg)
 {
     (void)arg;
-    TickType_t reveil = xTaskGetTickCount();
+    const bool lancee = cadence_demarrer();
+    configASSERT(lancee);
+    (void)lancee; /* sinon aucun réveil : le watchdog redémarre la carte */
     uint32_t precedent = 0U;
     bool premier = true;
     for (;;)
     {
-        vTaskDelayUntil(&reveil, pdMS_TO_TICKS(PERIODE_COMMANDE_MS));
-        geler_si_demande(CON_TACHE_COMMANDE);
+        /* Un cycle en retard est sauté, pas rattrapé : le bras n'accélère jamais pour compenser. */
+        const uint32_t reveils = cadence_attendre();
         const uint32_t debut = horloge_us();
+        retenir_max(&g_app_stats.reveil_max_us, cadence_retard_us());
+        g_app_stats.cycles_sautes += reveils - 1U;
+        geler_si_demande(CON_TACHE_COMMANDE);
         if (!premier)
         {
             const uint32_t periode = debut - precedent;
@@ -541,6 +546,8 @@ static void console_stats(con_texte_t *texte)
     console_stat(texte, "cycles            ", g_app_stats.cycles, "\n");
     console_stat(texte, "période           ", g_app_stats.periode_min_us, " à ");
     console_stat(texte, "", g_app_stats.periode_max_us, " us   (10000 +- 100)\n");
+    console_stat(texte, "réveil par le GPT ", g_app_stats.reveil_max_us, " us   (< 100)\n");
+    console_stat(texte, "cycles sautés     ", g_app_stats.cycles_sautes, "\n");
     console_stat(texte, "commande          ", g_app_stats.commande_max_us, " us\n");
 #if BRAS_REEL
     console_stat(texte, "bus des servos    ", g_app_stats.bus_max_us, " us   (< 3000)\n");

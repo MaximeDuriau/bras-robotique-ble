@@ -144,7 +144,12 @@ Une version antérieure de ce tableau faisait accepter le mouvement par la super
   - Tant que la WB09KE n'a rien envoyé, un battement simulé remplace le sien. Dès sa première trame valide, il s'arrête : une vraie perte de liaison est alors détectée.
   - Pendant `demo on`, les commandes de la WB09KE sont ignorées, sans ACK. La télémétrie continue.
   - Les messages de type ≥ `0x80` reçus (nos propres messages, revenus par la ligne) sont comptés et ignorés. Y répondre créerait des ACK sans fin.
-- **Pas encore là** : réveil par GPT (le tick de 1 ms cadence `commande`).
+- **Réveil de `commande`** (`app/cadence`) : interruption du timer GPT0 toutes les 10 ms, de priorité 4, au-dessus des UART (5). Les autres tâches gardent le tick de FreeRTOS.
+  - Le GPT est décalé d'un demi-tick : les autres tâches, réveillées par le tick, ont en général rendu le verrou quand `commande` part. Les deux viennent de la même horloge, le décalage ne bouge donc pas.
+  - Un cycle en retard est **sauté**, pas rattrapé, et compté (`cycles_sautes`). Le bras n'accélère jamais pour compenser.
+  - L'interruption du bus des servos réveille la même tâche. Un cycle ne commence donc que si le compteur de l'interruption du GPT a avancé, jamais sur une simple notification.
+  - Si le GPT s'arrête, `commande` ne se signale plus et le watchdog redémarre la carte.
+  - `stats` donne le retard entre l'interruption et la tâche, lu sur le compteur du GPT.
 - **Console** (`taches/console`, `app/rtt`) : du texte par la sonde J-Link (SEGGER RTT). Les commandes passent par `disp_preparer`, `disp_calculer` et `disp_executer` avec la source CONSOLE : mêmes contrôles que pour le téléphone, mais elles ne touchent ni la surveillance de la liaison ni l'anti-doublon. Un jog est renouvelé par la carte pendant 5 s au plus. Si le terminal se ferme, un mouvement déjà lancé se termine, et un rejeu en boucle continue : c'est un outil de mise au point, l'arrêt d'urgence reste la vraie sécurité. La tâche n'est pas surveillée par le watchdog.
 
 - **Ligne droite abandonnée** : `mvt_interrompu` signale une ligne droite abandonnée en route (singularité). Le bras revient en MAINTIEN, sans défaut.

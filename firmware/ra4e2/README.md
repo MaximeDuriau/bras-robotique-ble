@@ -89,6 +89,8 @@ Dans la console : `demo on`, attends une minute, puis `stats`. Sinon, au débogu
 | `ik_max_us` | < 200 (EP-05) |
 | `ik_echecs`, `refus` | 0 |
 | `periode_min_us`, `periode_max_us` | 10 000 ± 100 (EP-01, EP-02) |
+| `reveil_max_us` | De l'interruption du timer GPT au départ de `commande` : < 100 (EP-02) |
+| `cycles_sautes` | 0 |
 | `verrou_max_us` | Attente du verrou par `commande` : < 100 (EP-02) |
 | `liaison_verrou_max_us` | Durée où la liaison garde le verrou : < 100 |
 | `liaison_max_us` | Environ 2 500 : calcul d'une ligne droite, hors du verrou |

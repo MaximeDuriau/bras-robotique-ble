@@ -119,5 +119,12 @@ Une entrée par séance : ce qui a été fait, les problèmes rencontrés et leu
   - **Essayée sur la carte avec un fil : réussi.** A0 sur 3V3 : 13 300 mV. Fil déplacé vers GND en MAINTIEN : DEFAUT, sous-tension puis arrêt d'urgence. Acquittement refusé tant que la cause est là, accepté ensuite. 0 échec de l'ADC, période de 9 983 à 10 017 µs.
   - La sous-tension vient en premier : pendant le déplacement du fil, A0 n'est relié à rien et sa tension baisse peu à peu.
   - Reste à vérifier : la précision avec les résistances, le délai de détection, et l'essai avec le vrai bouton et les servos.
-- **Suite** : commander le reste de l'étape 1 (2 × STS3215M 1:345 7,4 V, carte d'adaptation, arrêt d'urgence, analyseur logique). Sans matériel :
-  - le réveil par GPT.
+- **Réveil de `commande` par le timer GPT0 écrit** (`app/cadence`), à la place du tick de FreeRTOS.
+  - Trouvé en relisant : le bus des servos réveille la même tâche par la même notification. Un réveil tardif du bus aurait lancé un cycle en trop, seulement avec les vrais servos. Le GPT a maintenant son propre compteur.
+  - Un cycle en retard est sauté et compté. Avant, il était rattrapé par des cycles collés les uns aux autres.
+  - `stats` affiche le retard du réveil et les cycles sautés.
+  - 8 tests avec un faux timer et un faux FreeRTOS, 9 bugs injectés, tous détectés.
+  - **Essayé sur la carte avec le faux bras : réussi.** 7 374 cycles (74 s, 8 tours de démonstration), aucun sauté. Période de 9 980 à 10 020 µs, réveil en 36 µs au pire, attente du verrou de 10 µs au pire. `geler commande` : la carte redémarre seule par le watchdog.
+  - La période varie autant qu'avant (9 983 à 10 017 µs à l'essai précédent) : le tick de FreeRTOS était déjà régulier.
+  - Reste à vérifier : le cycle avec les vrais servos, et la gigue à l'analyseur logique.
+- **Suite** : commander le reste de l'étape 1 (2 × STS3215M 1:345 7,4 V, carte d'adaptation, arrêt d'urgence, analyseur logique).

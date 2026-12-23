@@ -223,3 +223,5 @@ add_unit_test(test_demo)
 add_unit_test(test_console)
 add_unit_test(test_bras_servos fakes/fake_servos.c)
 add_unit_test(test_rtt)
+add_unit_test(test_cadence ${APP_DIR}/cadence.c)
+target_include_directories(test_cadence PRIVATE fakes/carte) # faux FreeRTOS et faux FSP
