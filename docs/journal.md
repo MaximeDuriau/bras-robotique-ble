@@ -146,6 +146,7 @@ Une entrée par séance : ce qui a été fait, les problèmes rencontrés et leu
   - **Relecture après une coupure de l'alimentation : réussie.** Le programme et les réglages sont revenus (constaté à l'essai, sans relevé de console).
   - Reste à mesurer : la durée d'écriture d'un programme de 32 points (7 blocs).
 - **Intégration continue** (`.github/workflows/tests.yml`) : tests avec sanitizers, couverture (95 % au moins) et analyse statique à chaque push.
-  - Commandes essayées sur le PC : cppcheck ne trouve rien, aucun comportement indéfini, presque 100 % des lignes couvertes. **Premier passage sur GitHub à vérifier.**
+  - Commandes essayées sur le PC : cppcheck ne trouve rien, aucun comportement indéfini, presque 100 % des lignes couvertes.
+  - Premier passage sur GitHub : couverture et analyse statique vertes, tests avec sanitizers rouges à la compilation. `1UL` fait 64 bits sous Linux et 32 sous Windows, d'où une conversion refusée dans `test_demo.c`. Remplacé par `1U`. **Deuxième passage à vérifier.**
   - Deux commentaires de `test_sequence.c` n'étaient pas en UTF-8 : corrigés.
 - **Suite** : commander le reste de l'étape 1 (2 × STS3215M 1:345 7,4 V, carte d'adaptation, arrêt d'urgence, analyseur logique).

@@ -73,7 +73,7 @@ static void ms(void)
         scn_reponses(&scn, &r);
         sup_signaler_vivante(&sup, SUP_TACHE_LIAISON);
     }
-    visites |= 1UL << (unsigned)c.machine.etat;
+    visites |= 1U << (unsigned)c.machine.etat;
 }
 
 /* --- Faux bras --------------------------------------------------------------------------- */
@@ -125,8 +125,8 @@ static void test_deux_tours(void)
     TEST_ASSERT_EQUAL_UINT32(0U, scn.refus);
     TEST_ASSERT_EQUAL(ETAT_MAINTIEN, c.machine.etat);
     TEST_ASSERT_EQUAL_HEX16(0U, c.machine.defauts);
-    TEST_ASSERT_EQUAL_HEX32((1UL << ETAT_RELACHE) | (1UL << ETAT_MAINTIEN) | (1UL << ETAT_MOUVEMENT) |
-                                (1UL << ETAT_DEFAUT),
+    TEST_ASSERT_EQUAL_HEX32((1U << ETAT_RELACHE) | (1U << ETAT_MAINTIEN) | (1U << ETAT_MOUVEMENT) |
+                                (1U << ETAT_DEFAUT),
                             visites);
     TEST_ASSERT_TRUE(rafraichis >= (t_ms / 60U) - 1U);
 }
