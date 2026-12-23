@@ -67,6 +67,7 @@ add_library(safety STATIC
     ${SAFETY_DIR}/cause_reset.c
     ${SAFETY_DIR}/defauts.c
     ${SAFETY_DIR}/machine_etat.c
+    ${SAFETY_DIR}/tension.c
 )
 target_include_directories(safety PUBLIC ${SAFETY_DIR} ${COMMON_DIR})
 target_compile_options(safety PRIVATE ${STRICT_WARNINGS})
@@ -202,6 +203,7 @@ add_unit_test(test_servo_conv)
 add_unit_test(test_cause_reset)
 add_unit_test(test_defauts)
 add_unit_test(test_machine_etat)
+add_unit_test(test_tension)
 add_unit_test(test_trajectoire)
 add_unit_test(test_butees)
 add_unit_test(test_cinematique)

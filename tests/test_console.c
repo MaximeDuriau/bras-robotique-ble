@@ -425,6 +425,38 @@ static void test_bus(void)
     TEST_ASSERT_NOT_NULL(strstr(tampon, "échec"));
 }
 
+static void test_tension(void)
+{
+    con_interpreter("tension", &o);
+    TEST_ASSERT_EQUAL(CON_TENSION, o.type);
+    con_interpreter("tension on", &o);
+    TEST_ASSERT_EQUAL(CON_TENSION_ACTIVE, o.type);
+    TEST_ASSERT_TRUE(o.actif);
+    con_interpreter("tension off", &o);
+    TEST_ASSERT_EQUAL(CON_TENSION_ACTIVE, o.type);
+    TEST_ASSERT_FALSE(o.actif);
+    refusee("tension 7", "usage : tension");
+
+    static const struct
+    {
+        uint16_t brut;
+        const char *texte;
+    } CAS[] = {{0U, "0 mV : coupée"}, {1000U, "3248 mV : trop basse"}, {2278U, "7399 mV : bonne"}, {4095U, "13300 mV : TROP HAUTE"}};
+    for (size_t i = 0U; i < (sizeof CAS / sizeof CAS[0]); i++)
+    {
+        tension_t t;
+        tension_init(&t);
+        tension_ajouter(&t, CAS[i].brut);
+        con_texte_init(&txt, tampon, sizeof tampon);
+        con_ajouter_tension(&txt, &t, i == 0U);
+        TEST_ASSERT_NOT_NULL_MESSAGE(strstr(tampon, CAS[i].texte), tampon);
+        TEST_ASSERT_NOT_NULL(strstr(tampon, (i == 0U) ? "surveillée        oui" : "surveillée        non"));
+    }
+    con_texte_init(&txt, tampon, sizeof tampon);
+    con_ajouter_tension(&txt, NULL, true);
+    TEST_ASSERT_EQUAL_STRING("", tampon);
+}
+
 static void test_causes_reset(void)
 {
     static const struct
@@ -539,7 +571,7 @@ static void test_aide(void)
 {
     static const char *const NOMS[] = {"maintien", "relache", "aller", "pose",    "ligne", "repos", "pince",
                                        "jog",      "stop",    "acquitter", "seq", "bloquer", "geler", "demo", "etat",
-                                       "stats",    "ping",    "aide",  "liaison", "bus"};
+                                       "stats",    "ping",    "aide",  "liaison", "bus", "tension"};
     for (size_t i = 0U; i < (sizeof NOMS / sizeof NOMS[0]); i++)
     {
         TEST_ASSERT_NOT_NULL_MESSAGE(strstr(con_aide(), NOMS[i]), NOMS[i]);
@@ -723,5 +755,6 @@ int main(void)
     RUN_TEST(test_jog_jusqu_au_bras);
     RUN_TEST(test_pointeurs_nuls);
     RUN_TEST(test_bus);
+    RUN_TEST(test_tension);
     return UNITY_END();
 }

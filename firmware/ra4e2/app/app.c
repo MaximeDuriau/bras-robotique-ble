@@ -40,6 +40,8 @@
 #include "supervision.h"
 #include "task.h"
 #include "telemetrie.h"
+#include "tension.h"
+#include "tension_adc.h"
 #include "watchdog.h"
 
 #if (configUSE_MUTEXES != 1)
@@ -81,6 +83,9 @@ static supervision_t supervision;
 static bras_simule_t bras;       /* faux bras seulement */
 static cmd_mesures_t positions;  /* du bras choisi, à jour à chaque cycle */
 static sup_mesures_t diagnostic; /* idem ; l'écart n'est pas rempli */
+static tension_t tension;        /* alimentation des servos, lue sur A0 */
+static bool tension_surveillee = (BRAS_REEL != 0); /* faux bras : A0 est souvent en l'air, `tension on` */
+static bool servos_repondent;
 static bool couple_possible;     /* MAINTIEN permis : toujours avec le faux bras, sinon bsv_pret() */
 static cmd_sortie_t sortie;
 static scenario_t scenario;
@@ -137,6 +142,13 @@ static void rendre(void)
     (void)xSemaphoreGive(verrou);
 }
 
+/* Tension pour les défauts et la télémétrie. Verrou pris par l'appelant. */
+static uint16_t tension_alimentation(void)
+{
+    return tension_surveillee ? tension_recouper(tension_filtree(&tension), diagnostic.tension_mv, servos_repondent)
+                              : diagnostic.tension_mv;
+}
+
 /* --- LED ---------------------------------------------------------------------------------- */
 
 static void led(uint32_t n, bool allumee)
@@ -190,6 +202,7 @@ static void tache_commande(void *arg)
         const cmd_sortie_t a_ecrire = sortie;
         positions = mesures;
         bsv_diagnostic(&servos, &diagnostic);
+        servos_repondent = bsv_repondent(&servos);
         couple_possible = bsv_pret(&servos);
 #else
         bras_appliquer(&bras, &sortie);
@@ -227,6 +240,7 @@ static void tache_supervision(void *arg)
         prendre();
         sup_mesures_t mesures = diagnostic;
         (void)memcpy(mesures.ecart, sortie.ecart, sizeof mesures.ecart);
+        mesures.tension_mv = tension_alimentation();
         const bool rafraichir = sup_cycle(&supervision, &controleur, &mesures, t);
         const etat_t etat = controleur.machine.etat;
         const uint16_t defauts = controleur.machine.defauts;
@@ -254,7 +268,20 @@ static void tache_supervision(void *arg)
     }
 }
 
-/* Lira la tension de l'alimentation (ADC). Pour l'instant, elle ne fait que se signaler. */
+/* Verrou pris, ou avant le départ des tâches. */
+static void ajouter_mesure(bool lue, uint16_t brut)
+{
+    if (lue)
+    {
+        tension_ajouter(&tension, brut);
+    }
+    else
+    {
+        tension_echec(&tension);
+    }
+}
+
+/* Tension de l'alimentation des servos : détecte l'arrêt d'urgence (ES-10). */
 static void tache_mesures(void *arg)
 {
     (void)arg;
@@ -263,7 +290,10 @@ static void tache_mesures(void *arg)
     {
         vTaskDelayUntil(&reveil, pdMS_TO_TICKS(PERIODE_MESURES_MS));
         geler_si_demande(CON_TACHE_MESURES);
+        uint16_t brut = 0U;
+        const bool lue = tension_adc_lire(&brut);
         prendre();
+        ajouter_mesure(lue, brut);
         sup_signaler_vivante(&supervision, SUP_TACHE_MESURES);
         rendre();
     }
@@ -274,17 +304,23 @@ static void lire_mesures(disp_mesures_t *mesures)
 {
     (void)memcpy(mesures->angles, positions.angles, sizeof mesures->angles);
     mesures->pince = positions.pince;
-    mesures->alimentation_presente = couple_possible;
+    mesures->alimentation_presente = couple_possible && (tension_alimentation() >= DEFAUTS_TENSION_AU_MV);
 }
 
-/* Le faux bras n'a ni tension, ni charge, ni température : 0. Ses 6 servos répondent toujours. Verrou pris. */
+/*
+ * Le faux bras n'a ni charge, ni température, ni tension (sauf avec `tension on`) : 0.
+ * Ses 6 servos répondent toujours. Verrou pris.
+ */
 static void lire_telemesures(tele_mesures_t *mesures)
 {
     (void)memset(mesures, 0, sizeof *mesures);
     (void)memcpy(mesures->angles, positions.angles, sizeof mesures->angles);
     mesures->pince = positions.pince;
+    if (tension_surveillee)
+    {
+        mesures->tension_mv = tension_alimentation();
+    }
 #if BRAS_REEL
-    mesures->tension_mv = diagnostic.tension_mv;
     (void)memcpy(mesures->temperature, diagnostic.temperature, sizeof mesures->temperature);
     (void)memcpy(mesures->charge, diagnostic.charge, sizeof mesures->charge);
     mesures->servos_ok = (uint8_t)(BRAS_SERVOS_PRESENTS & (uint8_t)~diagnostic.servos_muets);
@@ -552,6 +588,15 @@ static void console_bus_boucle(con_texte_t *texte)
 #endif
 }
 
+static void console_tension(con_texte_t *texte)
+{
+    prendre();
+    const tension_t copie = tension;
+    const bool surveillee = tension_surveillee;
+    rendre();
+    con_ajouter_tension(texte, &copie, surveillee);
+}
+
 static void console_ordre(console_t *con, const con_ordre_t *ordre, con_texte_t *texte)
 {
     etat_t etat = ETAT_INIT;
@@ -622,6 +667,20 @@ static void console_ordre(console_t *con, const con_ordre_t *ordre, con_texte_t 
         break;
     case CON_BUS_BOUCLE:
         console_bus_boucle(texte);
+        break;
+    case CON_TENSION_ACTIVE:
+        if (BRAS_REEL != 0)
+        {
+            con_ajouter(texte, "refus : toujours surveillée avec les vrais servos\n");
+            break;
+        }
+        prendre();
+        tension_surveillee = ordre->actif;
+        rendre();
+        con_ajouter(texte, "ok\n");
+        break;
+    case CON_TENSION:
+        console_tension(texte);
         break;
     case CON_AIDE:
         con_ajouter(texte, con_aide());
@@ -735,6 +794,16 @@ static uint16_t demarrer_bras(disp_config_t *config)
     uint16_t causes = 0U;
     const bool ouvert = bus_sci_ouvrir();
     configASSERT(ouvert);
+    const bool adc_ouvert = tension_adc_ouvrir();
+    configASSERT(adc_ouvert);
+    (void)adc_ouvert; /* fermé, chaque lecture échoue : la tension est déclarée absente */
+    tension_init(&tension);
+    for (uint32_t i = 0U; i < TENSION_NB; i++)
+    {
+        uint16_t brut = 0U;
+        const bool lue = tension_adc_lire(&brut);
+        ajouter_mesure(lue, brut);
+    }
 #if BRAS_REEL
     bsv_config_t c = {.io = bus_sci_io(),
                       .delai_us = BUS_SCI_DELAI_US,
@@ -750,7 +819,8 @@ static uint16_t demarrer_bras(disp_config_t *config)
     config->info.servos_detectes = servos_trouves;
     positions = servos.positions;
     bsv_diagnostic(&servos, &diagnostic);
-    config->info.tension_servos = diagnostic.tension_mv;
+    servos_repondent = bsv_repondent(&servos);
+    config->info.tension_servos = tension_alimentation();
     couple_possible = bsv_pret(&servos);
 #else
     (void)ouvert;

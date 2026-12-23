@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "cause_reset.h"
+#include "defauts.h"
 #include "dispatcher.h"
 
 #define MOTS_MAX 8U /* `ligne` : 1 nom + 5 valeurs + 1 durée, et un de plus pour voir l'excès */
@@ -411,6 +412,12 @@ void con_interpreter(const char *ligne, con_ordre_t *ordre)
         ok = bus(&m, &ordre->type);
         usage = "usage : bus [boucle]";
     }
+    else if (est(nom, "tension"))
+    {
+        ordre->type = (m.n == 1U) ? CON_TENSION : CON_TENSION_ACTIVE;
+        ok = (m.n == 1U) || marche_arret(&m, &ordre->actif);
+        usage = "usage : tension [on|off]";
+    }
     else if (est(nom, "geler"))
     {
         ordre->type = CON_GELER;
@@ -555,6 +562,7 @@ const char *con_aide(void)
            "  liaison                     compteurs de la liaison avec la WB09KE\n"
            "  bus                         cherche les servos, compteurs du bus\n"
            "  bus boucle                  essai du port du bus : D11 relié à D12, sans servo\n"
+           "  tension [on|off]            alimentation des servos sur A0 ; on : surveillée\n"
            "  etat, stats, ping, aide\n";
 }
 
@@ -641,6 +649,36 @@ void con_ajouter_bus(con_texte_t *t, const servo_bus_t *bus, uint8_t trouves, ui
         compteur(t, "trames fausses ", s->frame_errors, ", ");
         compteur(t, "code d'erreur ", s->last_error, "\n");
     }
+}
+
+void con_ajouter_tension(con_texte_t *t, const tension_t *tension, bool surveillee)
+{
+    if (tension == NULL)
+    {
+        return;
+    }
+    const uint16_t mv = tension_filtree(tension);
+    const char *sens;
+    if (mv < DEFAUTS_TENSION_AU_MV)
+    {
+        sens = "coupée (arrêt d'urgence)";
+    }
+    else if (mv < DEFAUTS_TENSION_MIN_MV)
+    {
+        sens = "trop basse";
+    }
+    else if (mv <= TENSION_MAX_MV)
+    {
+        sens = "bonne";
+    }
+    else
+    {
+        sens = "TROP HAUTE : ne branche pas les servos (7,4 V)";
+    }
+    compteur(t, "alimentation      ", mv, " mV : ");
+    con_ajouter(t, sens);
+    compteur(t, "\néchecs de l'ADC   ", tension->echecs_total, "\n");
+    con_ajouter(t, surveillee ? "surveillée        oui\n" : "surveillée        non (tape « tension on »)\n");
 }
 
 void con_ajouter_boucle(con_texte_t *t, uint32_t intactes, uint32_t n, uint32_t duree_us)

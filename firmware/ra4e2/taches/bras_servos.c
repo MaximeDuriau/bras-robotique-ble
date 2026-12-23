@@ -248,17 +248,36 @@ void bsv_diagnostic(const bras_servos_t *b, sup_mesures_t *mesures)
     }
     (void)memcpy(mesures->charge, b->charge, sizeof mesures->charge);
     (void)memcpy(mesures->temperature, b->temperature, sizeof mesures->temperature);
-    uint16_t tension = 0U; /* la plus basse des servos lus */
+    const uint8_t muets = servo_bus_mute_mask(&b->bus);
+    uint16_t tension = 0U;
     for (uint8_t i = 0U; i < SERVO_BUS_NB_SERVOS; i++)
     {
-        if ((b->tension_mv[i] != 0U) && ((tension == 0U) || (b->tension_mv[i] < tension)))
+        const bool muet = (muets & (1U << i)) != 0U; /* sa dernière tension ne vaut plus rien */
+        if (!muet && (b->tension_mv[i] != 0U) && ((tension == 0U) || (b->tension_mv[i] < tension)))
         {
             tension = b->tension_mv[i];
         }
     }
-    mesures->tension_mv = (tension == 0U) ? (uint16_t)BSV_TENSION_NOMINALE : tension;
-    mesures->servos_muets = servo_bus_mute_mask(&b->bus);
+    mesures->tension_mv = tension;
+    mesures->servos_muets = muets;
     mesures->servos_en_erreur = servo_bus_servo_error_mask(&b->bus);
+}
+
+bool bsv_repondent(const bras_servos_t *b)
+{
+    if (b == NULL)
+    {
+        return false;
+    }
+    for (uint8_t id = 1U; id <= SERVO_BUS_NB_SERVOS; id++)
+    {
+        const servo_bus_stats_t *s = &b->bus.stats[id - 1U];
+        if (present(b, id) && (s->responses > 0U) && (s->consecutive_failures == 0U))
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool bsv_pret(const bras_servos_t *b)

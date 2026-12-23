@@ -144,7 +144,7 @@ Une version antérieure de ce tableau faisait accepter le mouvement par la super
   - Tant que la WB09KE n'a rien envoyé, un battement simulé remplace le sien. Dès sa première trame valide, il s'arrête : une vraie perte de liaison est alors détectée.
   - Pendant `demo on`, les commandes de la WB09KE sont ignorées, sans ACK. La télémétrie continue.
   - Les messages de type ≥ `0x80` reçus (nos propres messages, revenus par la ligne) sont comptés et ignorés. Y répondre créerait des ACK sans fin.
-- **Pas encore là** : réveil par GPT (le tick de 1 ms cadence `commande`), ADC.
+- **Pas encore là** : réveil par GPT (le tick de 1 ms cadence `commande`).
 - **Console** (`taches/console`, `app/rtt`) : du texte par la sonde J-Link (SEGGER RTT). Les commandes passent par `disp_preparer`, `disp_calculer` et `disp_executer` avec la source CONSOLE : mêmes contrôles que pour le téléphone, mais elles ne touchent ni la surveillance de la liaison ni l'anti-doublon. Un jog est renouvelé par la carte pendant 5 s au plus. Si le terminal se ferme, un mouvement déjà lancé se termine, et un rejeu en boucle continue : c'est un outil de mise au point, l'arrêt d'urgence reste la vraie sécurité. La tâche n'est pas surveillée par le watchdog.
 
 - **Ligne droite abandonnée** : `mvt_interrompu` signale une ligne droite abandonnée en route (singularité). Le bras revient en MAINTIEN, sans défaut.
@@ -222,6 +222,9 @@ Mise en œuvre : `safety/defauts.c`. La détection renvoie les causes **présent
 - **Écart et charge** ne sont surveillés que couple actif : bras relâché, on le guide à la main. Le chronomètre repart de zéro quand le couple revient.
 - **Hystérésis** : la surchauffe retombe 5 °C sous le seuil, la sous-tension 200 mV au-dessus de 6,0 V. Sans elle, une valeur qui oscille autour du seuil ferait clignoter le défaut.
 - **Tension sous 2,2 V** : c'est ARRET_URGENCE, et non SOUS_TENSION.
+- **Mesure de la tension** (`safety/tension.c`) : médiane des 3 dernières lectures, une toutes les 20 ms. Une valeur aberrante isolée est ignorée ; une vraie coupure est vue à la 2e lecture. Trois échecs de suite de l'ADC valent une tension absente.
+- **Recoupement avec les servos** : ARRET_URGENCE coupe le couple, donc un simple fil débranché sur A0 ferait tomber le bras. Un servo qui répond est forcément alimenté : tant qu'il y en a un, une tension « absente » devient SOUS_TENSION, c'est-à-dire un arrêt contrôlé qui tient la position. La tension retenue est la plus basse entre l'ADC et les servos qui répondent.
+- **À l'appui sur l'arrêt d'urgence**, le condensateur de 1000 µF se vide en un certain temps. SOUS_TENSION et SERVO_MUET peuvent donc apparaître avant ARRET_URGENCE. Durée à mesurer sur le banc.
 - **Sans seuils configurés**, ils valent tous 0 : tout est en défaut (sûr par défaut).
 - SURINTENSITE (V4, INA226) a sa réaction prévue, mais n'est pas encore détectée.
 

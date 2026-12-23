@@ -37,7 +37,6 @@ extern "C" {
 
 #define BSV_ID_PINCE          6U
 #define BSV_ESSAIS_COUPLE     3U
-#define BSV_TENSION_NOMINALE  7400U /**< mV, tant qu'aucun servo n'a donné la sienne */
 
 typedef struct
 {
@@ -85,8 +84,15 @@ void bsv_appliquer(bras_servos_t *b, const cmd_sortie_t *sortie);
 /** @brief Lit le diagnostic du servo présent suivant. */
 void bsv_diagnostiquer(bras_servos_t *b);
 
-/** @brief Derniers diagnostics, servos muets ou en erreur. L'écart n'est pas touché. */
+/**
+ * @brief Derniers diagnostics, servos muets ou en erreur. L'écart n'est pas touché.
+ *
+ * tension_mv : la plus basse des servos qui répondent, 0 si inconnue. À recouper avec l'ADC (tension_recouper).
+ */
 void bsv_diagnostic(const bras_servos_t *b, sup_mesures_t *mesures);
+
+/** @brief true si au moins un servo présent a répondu au dernier échange avec lui : il est donc alimenté. */
+bool bsv_repondent(const bras_servos_t *b);
 
 /** @brief true si le couple peut être allumé : calibrage fait, servos présents lus et aucun muet. */
 bool bsv_pret(const bras_servos_t *b);

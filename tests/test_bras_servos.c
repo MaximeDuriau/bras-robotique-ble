@@ -354,7 +354,7 @@ static void test_diagnostic(void)
     memset(&sup, 0, sizeof sup);
     sup.ecart[0] = 77U;
     bsv_diagnostic(&bras, &sup);
-    TEST_ASSERT_EQUAL_UINT16(BSV_TENSION_NOMINALE, sup.tension_mv); /* rien lu : pas de fausse sous-tension */
+    TEST_ASSERT_EQUAL_UINT16(0U, sup.tension_mv); /* rien lu : inconnue */
 
     fake_servos_ecrire_u16(&fake, 2U, STS_REG_PRESENT_LOAD, 455U);
     fake_servos_ecrire_u16(&fake, 3U, STS_REG_PRESENT_LOAD, 0x0400U | 800U); /* dans l'autre sens */
@@ -375,6 +375,36 @@ static void test_diagnostic(void)
     TEST_ASSERT_EQUAL_UINT16(5900U, sup.tension_mv);
     TEST_ASSERT_EQUAL_HEX8(SERVO_BUS_BIT(2U), sup.servos_en_erreur);
     TEST_ASSERT_EQUAL_UINT16(77U, sup.ecart[0]);
+
+    /* Le servo 4 devient muet : sa vieille tension ne compte plus. */
+    fake.branches = (uint8_t)(TOUS & (uint8_t)~SERVO_BUS_BIT(4U));
+    for (int i = 0; i < 3; i++)
+    {
+        bsv_lire(&bras, &mes);
+    }
+    bsv_diagnostic(&bras, &sup);
+    TEST_ASSERT_EQUAL_UINT16(7400U, sup.tension_mv);
+}
+
+static void test_servos_qui_repondent(void)
+{
+    TEST_ASSERT_FALSE(bsv_repondent(NULL));
+    TEST_ASSERT_TRUE(demarrer(TOUS));
+    TEST_ASSERT_TRUE(bsv_repondent(&bras));
+    memset(bras.bus.stats, 0, sizeof bras.bus.stats); /* aucun échange : rien ne prouve qu'ils sont alimentés */
+    TEST_ASSERT_FALSE(bsv_repondent(&bras));
+    fake.branches = 0U;
+    TEST_ASSERT_FALSE(demarrer(BANC));
+    TEST_ASSERT_FALSE(bsv_repondent(&bras));
+    fake.branches = 0x01U; /* le servo 1 est alimenté, mais il n'est pas dans la configuration */
+    (void)servo_bus_ping(&bras.bus, 1U);
+    TEST_ASSERT_FALSE(bsv_repondent(&bras));
+    fake.branches = 0x04U; /* un seul suffit */
+    bsv_lire(&bras, &mes);
+    TEST_ASSERT_TRUE(bsv_repondent(&bras));
+    fake.branches = 0U;
+    bsv_lire(&bras, &mes); /* un seul silence suffit pour ne plus l'affirmer */
+    TEST_ASSERT_FALSE(bsv_repondent(&bras));
 }
 
 static void test_diagnostic_du_banc(void)
@@ -420,6 +450,7 @@ int main(void)
     RUN_TEST(test_banc);
     RUN_TEST(test_diagnostic);
     RUN_TEST(test_diagnostic_du_banc);
+    RUN_TEST(test_servos_qui_repondent);
     RUN_TEST(test_budget_du_bus);
     return UNITY_END();
 }

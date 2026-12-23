@@ -64,6 +64,16 @@ Sans le fil, « trames reçues » n'augmente plus.
 
 Essayer le port du bus des servos, **sans aucun servo** : relie **D11 et D12** par un fil, puis tape `bus boucle`. Attendu : 50 trames intactes sur 50, et un peu plus de 640 us par trame. Retire le fil : l'essai doit échouer. `bus` cherche les servos ; sans rien de branché, il répond « aucun ».
 
+Essayer la mesure de tension et l'arrêt d'urgence, **sans servo ni résistance**, avec un fil sur **A0**. Uniquement 3,3 V ou GND, **jamais 5 V** (le trou voisin du 3,3 V) : l'entrée serait détruite.
+
+1. Fil entre **A0** et **3V3**, puis `tension`. Attendu : environ 13 300 mV et « TROP HAUTE », car la carte croit voir 13,3 V derrière le diviseur.
+2. `tension on`, puis `maintien`.
+3. Déplace le fil de 3V3 vers **GND**. Attendu : le bras passe en DEFAUT, avec « arrêt d'urgence ». « sous-tension » peut s'afficher juste avant, pendant que le fil est en l'air.
+4. `acquitter` : refusé tant que le fil est sur GND. Remets-le sur 3V3 et recommence : accepté, le bras est RELACHE.
+5. `tension off` pour finir. Sans fil, A0 donne une valeur au hasard : c'est pour cela que la surveillance est coupée par défaut avec le faux bras.
+
+Avec les résistances ([doc 05 § 5](../../docs/05-materiel-cablage.md)), `tension` doit donner la valeur affichée par l'alimentation. Avec les vrais servos, la surveillance est toujours active.
+
 Pour passer aux vrais servos plus tard : [app/choix_bras.h](app/choix_bras.h).
 
 `aide` donne toutes les commandes, `stats` les mesures ci-dessous, `demo on` relance le scénario automatique et `quitter` ferme le terminal. Une seule ligne depuis un script : `console.cmd -Commande "etat"`.

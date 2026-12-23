@@ -65,7 +65,7 @@ flowchart LR
 | `BUS_DIR` | GPIO | Sortie | À définir | **Seulement** avec un tampon 3 états fait maison (doc 07 § 1.1) |
 | `LINK_TX` | SCI0 TXD | Sortie | P411 = D1 | Vers RX de la WB09KE |
 | `LINK_RX` | SCI0 RXD | Entrée | P410 = D0 | Depuis TX de la WB09KE. Tirage interne activé : pas d'erreur quand rien n'est branché |
-| `V_SERVO` | ADC | Entrée analogique | À définir | Diviseur 10 k / 3,3 k (§ 5) |
+| `V_SERVO` | ADC0, AN000 | Entrée analogique | P000 = A0 | Diviseur 10 k / 3,3 k (§ 5). **Jamais plus de 3,3 V** |
 | `DBG_CYCLE` | GPIO | Sortie | À définir | À 1 pendant le cycle de commande (EP-01 à EP-03) |
 | `DBG_BUS` | GPIO | Sortie | À définir | À 1 pendant chaque échange sur le bus |
 | Console | SEGGER RTT, par l'USB de débogage : aucune broche ni UART | — | — | PO-3, réglé |
@@ -116,6 +116,10 @@ V_adc = V_servo × 3,3 k / (10 k + 3,3 k) = V_servo × 0,248
 | 13,3 V (limite) | 3,30 V |
 
 L'entrée ADC garde une large marge, même en cas d'erreur d'alimentation. Le condensateur de 100 nF filtre les parasites des servos. Seuil d'arrêt d'urgence : V_servo < 30 % de la tension nominale, soit environ 2,2 V.
+
+**Montage** : 10 kΩ entre la sortie de l'arrêt d'urgence et A0 ; 3,3 kΩ entre A0 et GND ; 100 nF entre A0 et GND, près de la carte. Alimenter la RA4E2 avant les servos.
+
+**Référence de l'ADC** : VREFH0, reliée au 3,3 V de la carte par le pont E16, fermé d'origine (manuel de la carte). Conversion sur 12 bits, moyenne matérielle de 4 : un pas vaut 3,2 mV côté servos. L'erreur vient surtout des résistances : avec des 5 %, jusqu'à environ 8 % sur la tension, soit 0,6 V à 7,4 V. Prendre des résistances à 1 %, ou comparer à l'affichage de l'alimentation.
 
 **Budget du bus** : voir la [doc 07 § 6](07-bus-servos.md#6-budget-temporel) (≈ 1,6 ms par cycle de 10 ms).
 

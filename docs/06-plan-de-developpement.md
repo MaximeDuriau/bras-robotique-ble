@@ -48,7 +48,7 @@ Tout le logiciel est écrit pour **6 servos**, mais la liste des servos présent
 4. **Architecture FreeRTOS** : cycle de commande à 100 Hz réveillé par un GPT, `SYNC_READ` + `SYNC_WRITE`, diagnostic tournant. Mesurer période, gigue et durée du bus sur `DBG_CYCLE` / `DBG_BUS`.
 5. **Trajectoire articulaire synchronisée** (profil quintique), durée minimale, butées logicielles, avec tests sur PC.
 6. **Machine à états** RELACHE / MAINTIEN / MOUVEMENT, activation du couple sans saut (ES-08), pince avec limite de couple.
-7. **Arrêt d'urgence** câblé et détecté par l'ADC (ES-10).
+7. **Arrêt d'urgence** câblé et détecté par l'ADC (ES-10). *La mesure et la détection sont écrites, testées sur PC et essayées sur la carte avec un fil ; restent le diviseur et le câblage du bouton.*
 
 **Exigences couvertes** : EF-01 à EF-06, EP-01 à EP-03, EP-07, ES-08, ES-10, ES-11, EL-03.
 

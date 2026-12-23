@@ -191,7 +191,7 @@ Mise en œuvre : `servo/servo_conv.c`.
 - **Délai d'une réponse : 1 ms**. Six servos muets coûtent environ 7 ms par cycle, donc la période de 10 ms tient encore.
 - **Attente** : la tâche dort et l'interruption la réveille. Seule la fin d'un délai, plus courte qu'un tick, est attendue sur place.
 - **Interruptions plutôt que DTC** : 16 octets de tampon matériel, soit une interruption tous les 8 octets environ en réception. À revoir si la charge du processeur gêne.
-- **Tension** : la plus basse mesurée par les servos, en attendant l'ADC. L'arrêt d'urgence est donc vu comme `SERVO_MUET` pour l'instant.
+- **Tension** : la plus basse des servos qui répondent, recoupée avec celle de l'ADC ([doc 02 § 6](02-architecture.md#6-défauts)).
 
 ## 8. Vecteurs de test
 

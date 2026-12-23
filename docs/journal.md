@@ -112,5 +112,12 @@ Une entrée par séance : ce qui a été fait, les problèmes rencontrés et leu
   - 21 tests de plus, 17 bugs injectés, tous détectés. Compilé avec le faux bras et avec les vrais servos.
   - **Port essayé sur la carte : réussi.** Fil entre D11 et D12 : 50 trames intactes sur 50, 699 µs par trame dont 640 sur la ligne. Sans le fil : 0 sur 50, comme attendu. Le cycle de commande n'est pas dérangé (9 977 à 10 023 µs).
   - Cet essai ne prouve pas le débit exact : l'émission et la réception ont la même horloge. À vérifier avec un vrai servo ou l'analyseur logique.
+- **Mesure de la tension des servos écrite** (`app/tension_adc`, `safety/tension`), sur A0, pour reconnaître l'arrêt d'urgence (ES-10).
+  - Un fil débranché sur A0 ressemble à un arrêt d'urgence, et aurait fait tomber le bras. Tant qu'un servo répond, la carte fait donc un arrêt contrôlé qui tient la position (doc 02 § 6).
+  - Console : `tension` affiche la mesure, `tension on` la surveille aussi avec le faux bras. L'essai se fait avec un simple fil ([mode d'emploi](../firmware/ra4e2/README.md)).
+  - 10 tests de plus, 12 bugs injectés : 11 détectés, le dernier après l'ajout d'une vérification. Compilé avec le faux bras et avec les vrais servos.
+  - **Essayée sur la carte avec un fil : réussi.** A0 sur 3V3 : 13 300 mV. Fil déplacé vers GND en MAINTIEN : DEFAUT, sous-tension puis arrêt d'urgence. Acquittement refusé tant que la cause est là, accepté ensuite. 0 échec de l'ADC, période de 9 983 à 10 017 µs.
+  - La sous-tension vient en premier : pendant le déplacement du fil, A0 n'est relié à rien et sa tension baisse peu à peu.
+  - Reste à vérifier : la précision avec les résistances, le délai de détection, et l'essai avec le vrai bouton et les servos.
 - **Suite** : commander le reste de l'étape 1 (2 × STS3215M 1:345 7,4 V, carte d'adaptation, arrêt d'urgence, analyseur logique). Sans matériel :
-  - le réveil par GPT et la mesure de la tension (ADC).
+  - le réveil par GPT.
