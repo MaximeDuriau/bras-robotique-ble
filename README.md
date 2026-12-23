@@ -1,5 +1,7 @@
 # Bras robotique connecté BLE
 
+[![Tests](https://github.com/MaximeDuriau/bras-robotique-ble/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/MaximeDuriau/bras-robotique-ble/actions/workflows/tests.yml)
+
 Contrôleur d'un bras robotique **SO-ARM101** à 6 servos série **Feetech STS3215**, écrit en C sur **Renesas RA4E2** (FreeRTOS), piloté et supervisé en **Bluetooth Low Energy** via un **STM32WB09**.
 
 > Projet portfolio — statut : **spécifications v0.2** (18/12/2026)
@@ -49,6 +51,7 @@ flowchart LR
 
 ```
 bras-robotique-ble/
+├── .github/workflows/      Tests, couverture et analyse statique à chaque push
 ├── docs/                   Spécifications, mesures, journal
 ├── firmware/
 │   ├── common/             Code partagé (CRC-16, COBS, messages) — testé sur PC

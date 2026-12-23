@@ -99,4 +99,8 @@ Tests unitaires **sur PC** du code indépendant du matériel (`firmware/common/`
     Couverture 100 % des lignes et des branches. 36 bugs injectés, 35 détectés. Le survivant est la garde contre NaN : sans elle, la conversion d'un NaN donne déjà 0 sur PC et sur Cortex-M, mais par un comportement indéfini du C, d'où la garde.
 - **Faux bus** : `add_unit_test(test_x fakes/fake_bus.c)` ajoute des sources à un test ; le dossier `fakes/` est dans le chemin d'include de tous les tests.
 - **Premiers cas** : les vecteurs de test de la [doc 03 § 9](../docs/03-protocole-uart.md#9-vecteurs-de-test) (CRC-16, COBS, trame complète).
-- **Objectif** : au moins 80 % de couverture sur ces modules (EL-04), avec un lancement automatique à chaque push (EL-05).
+- **Objectif** : au moins 80 % de couverture sur ces modules (EL-04). GitHub refuse en dessous de 95 %.
+- **À chaque push** (EL-05), GitHub lance [`tests.yml`](../.github/workflows/tests.yml), en trois tâches :
+  - **Tests unitaires** sous Linux, avec les sanitizers : un accès mémoire faux ou un comportement indéfini du C fait échouer le test ;
+  - **Couverture**, avec le tableau par fichier dans le résumé de la tâche ;
+  - **Analyse statique** : cppcheck sur le code sans matériel, et syntaxe de l'interface web.

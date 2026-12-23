@@ -90,7 +90,7 @@ static unsigned reference(unsigned debut, const int16_t depart[N], unsigned n, c
         {
             memcpy(attendu[k], points[i].angles, sizeof attendu[k]);
             attendu_pince[k] = p;
-            /* Le dernier cycle de pause prépare déjà le trajet suivant. */
+            /* Le dernier cycle de pause prÃ©pare dÃ©jÃ  le trajet suivant. */
             attendu_point[k] = (uint8_t)((j == (SEQ_PAUSE_CYCLES - 1U)) ? ((i + 1U) % n) : i);
             k++;
         }
@@ -423,7 +423,7 @@ static void test_sequence_videe_pendant_le_rejeu(void)
     TEST_ASSERT_FALSE(lecteur.actif);
 }
 
-/* Limites devenues nulles (refusées par la liaison) : le rejeu s'arrête au point atteint. */
+/* Limites devenues nulles (refusÃ©es par la liaison) : le rejeu s'arrÃªte au point atteint. */
 static void test_limites_nulles_en_route(void)
 {
     remplir(0U, 2U);

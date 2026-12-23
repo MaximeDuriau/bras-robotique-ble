@@ -145,4 +145,7 @@ Une entrée par séance : ce qui a été fait, les problèmes rencontrés et leu
   - **Écriture essayée sur la carte avec le faux bras : réussie.** Réglages et programme de 2 points écrits deux fois, en 3,9 ms au pire (un bloc chacun). 20 374 cycles, aucun sauté ; période de 9 978 à 10 022 µs ; watchdog rafraîchi toutes les 60 ms au plus.
   - **Relecture après une coupure de l'alimentation : réussie.** Le programme et les réglages sont revenus (constaté à l'essai, sans relevé de console).
   - Reste à mesurer : la durée d'écriture d'un programme de 32 points (7 blocs).
+- **Intégration continue** (`.github/workflows/tests.yml`) : tests avec sanitizers, couverture (95 % au moins) et analyse statique à chaque push.
+  - Commandes essayées sur le PC : cppcheck ne trouve rien, aucun comportement indéfini, presque 100 % des lignes couvertes. **Premier passage sur GitHub à vérifier.**
+  - Deux commentaires de `test_sequence.c` n'étaient pas en UTF-8 : corrigés.
 - **Suite** : commander le reste de l'étape 1 (2 × STS3215M 1:345 7,4 V, carte d'adaptation, arrêt d'urgence, analyseur logique).

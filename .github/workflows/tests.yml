@@ -1,0 +1,79 @@
+# Vérifications lancées par GitHub à chaque push (EL-04, EL-05, EL-06).
+# Trois tâches indépendantes, en parallèle. Aucune carte n'est nécessaire.
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Un nouveau push sur la même branche annule les vérifications du précédent.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash # avec pipefail : une erreur avant un « | » n'est pas cachée
+
+jobs:
+  tests:
+    name: Tests unitaires
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      # Les sanitizers arrêtent le test sur un accès mémoire faux ou un comportement indéfini du C.
+      - name: Compiler
+        run: |
+          cmake -S tests -B tests/build -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all"
+          cmake --build tests/build -j"$(nproc)"
+      - name: Tester
+        run: ctest --test-dir tests/build -j"$(nproc)" --output-on-failure --no-tests=error
+
+  couverture:
+    name: Couverture
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Installer gcovr
+        run: sudo apt-get update -q && sudo apt-get install -yq gcovr
+      - name: Compiler et tester
+        run: |
+          cmake -S tests -B tests/build -DENABLE_COVERAGE=ON
+          cmake --build tests/build -j"$(nproc)"
+          ctest --test-dir tests/build -j"$(nproc)" --output-on-failure --no-tests=error
+      # L'exigence EL-04 est de 80 %. Le code est presque à 100 % : 95 % signale déjà un oubli.
+      - name: Mesurer
+        run: |
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          gcovr --root . --filter 'firmware/' --fail-under-line 95 tests/build | tee -a "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+  analyse:
+    name: Analyse statique
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Installer cppcheck
+        run: sudo apt-get update -q && sudo apt-get install -yq cppcheck
+      # Notre code sans matériel seulement : ni FSP, ni STM32Cube, ni Unity.
+      - name: Analyser le C
+        run: |
+          dossiers=(firmware/common firmware/ra4e2/{servo,safety,robot,liaison,taches,demo} firmware/wb09ke/passerelle)
+          cppcheck --std=c11 --enable=warning,style,performance,portability --check-level=exhaustive \
+            --suppress=missingIncludeSystem --inline-suppr --error-exitcode=1 --quiet \
+            "${dossiers[@]/#/-I}" "${dossiers[@]}"
+      # La page est faite de modules : sans « --input-type », node les lirait comme de vieux scripts.
+      - name: Vérifier la syntaxe de l'interface
+        run: |
+          for f in tools/web-dashboard/*.js; do
+            echo "$f"
+            node --input-type=module --check < "$f"
+          done

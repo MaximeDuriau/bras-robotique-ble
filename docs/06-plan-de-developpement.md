@@ -108,7 +108,7 @@ Tout le logiciel est écrit pour **6 servos**, mais la liste des servos présent
 3. **Data flash** (EF-14) : paramètres et séquences, chacun en deux copies avec un numéro de version et un CRC. Si aucune n'est valide, on charge les valeurs par défaut. *Écrit et testé sur PC (`taches/stockage`), essayé sur la carte avec le faux bras (`app/flash_donnees`) : réglages et programme retrouvés après une coupure.*
 4. **Sécurité BLE** (ESB-01, ESB-02) : choisir la méthode d'appairage (PO-4).
 5. **Basse consommation de la WB09KE** (EC-01 à EC-03).
-6. **Intégration continue (GitHub Actions)** : tests unitaires, couverture, cppcheck, et si possible compilation des deux firmwares.
+6. **Intégration continue (GitHub Actions)** : tests unitaires, couverture, cppcheck, et si possible compilation des deux firmwares. *Les trois premiers sont écrits (`.github/workflows/tests.yml`). Reste la compilation des firmwares.*
 7. **README final** : photo, GIF de démo, schéma, résultats chiffrés, « Difficultés rencontrées et solutions ».
 8. **Bonus** : version anglaise des docs principales, shield KiCad.
 
