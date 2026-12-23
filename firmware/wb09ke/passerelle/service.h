@@ -26,8 +26,13 @@ extern "C" {
 
 /** Version du programme de la WB09KE, dans « Informations ». */
 #define SRV_VERSION_MAJEURE   0U
-#define SRV_VERSION_MINEURE   3U
-#define SRV_VERSION_CORRECTIF 1U
+#define SRV_VERSION_MINEURE   4U
+#define SRV_VERSION_CORRECTIF 0U
+
+/** « Commande système » n° 5 : le client est toujours là. Reste ici, la RA4E2 ne la reçoit pas. */
+#define SRV_CMD_PRESENCE 5U
+/** Silence au bout duquel un client qui envoie SRV_CMD_PRESENCE est considéré comme parti. */
+#define SRV_SILENCE_MS 2000U
 
 /** Dans l'ordre des UUID : b4850002 pour la première, b485000d pour la dernière. */
 typedef enum
@@ -64,11 +69,15 @@ typedef struct
 {
     passerelle_t *passerelle;
     bool connecte;
-    bool present; /**< Connecté, et n'a pas cessé d'écouter : voir srv_abonner() */
+    bool present; /**< Connecté, et n'est pas parti : voir srv_abonner() et srv_cycle() */
+    bool muet;    /**< Absent parce qu'il ne donne plus signe de vie */
     uint32_t notifiees;
     uint32_t sautees; /**< Télémétries remplacées avant d'avoir pu partir */
 
     /* Interne */
+    bool surveille; /* a envoyé SRV_CMD_PRESENCE depuis sa connexion */
+    bool signe;     /* une écriture valide depuis le dernier srv_cycle() */
+    uint32_t t_signe;
     bool abonne[SRV_NB];
     bool due[SRV_NB];
     uint8_t valeurs[2][SRV_VALEUR_MAX]; /* télémétrie articulaire, pose */
@@ -92,6 +101,15 @@ void srv_connexion(service_t *s, bool connecte);
  * Se réabonner ou écrire une commande valide compte comme un retour.
  */
 void srv_abonner(service_t *s, srv_carac_t carac, bool actif);
+
+/**
+ * @brief Surveille le silence du client, à appeler à chaque tour de boucle.
+ *
+ * Navigateur tué : Windows peut garder la connexion et les abonnements plus de 10 s. Un client qui a
+ * envoyé SRV_CMD_PRESENCE au moins une fois doit donc écrire quelque chose toutes les
+ * SRV_SILENCE_MS, sinon il est considéré comme parti. Les autres (nRF Connect) ne sont pas surveillés.
+ */
+void srv_cycle(service_t *s, uint32_t maintenant_ms);
 
 /** @brief Écriture par le client. SRV_OK : transmis à la RA4E2, qui peut encore refuser. */
 srv_code_t srv_ecrire(service_t *s, srv_carac_t carac, const uint8_t *octets, size_t n);

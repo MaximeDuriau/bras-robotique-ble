@@ -81,7 +81,7 @@ export class SimulateurBras {
           servosDetectes: 0x3f,
           sequencesNonVides: this.sequences.reduce((bits, s, i) => (s.length ? bits | (1 << i) : bits), 0),
           tensionServosMv: 7400,
-          versionWb: [0, 1, 0],
+          versionWb: [0, 4, 0],
         }));
       case 'parametres':
         return P.vue(P.encoderParams(this.params));
@@ -97,6 +97,7 @@ export class SimulateurBras {
     if (!(nom in LONGUEURS)) throw new Error(`Caractéristique non inscriptible : ${nom}`);
     // Comme la WB09KE : une mauvaise longueur est refusée au niveau ATT (doc 04 § 2.1).
     if (dv.byteLength !== LONGUEURS[nom]) throw new Error('Longueur invalide (erreur ATT 0x0D)');
+    if (nom === 'commande' && dv.getUint8(0) === COMMANDE.PRESENCE) return; // reste sur la WB09KE
     this.dernierStatut = this.traiter(nom, dv);
     if (nom !== 'jog') this.source = 2;
   }

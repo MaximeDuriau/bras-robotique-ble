@@ -127,4 +127,13 @@ Une entrée par séance : ce qui a été fait, les problèmes rencontrés et leu
   - **Essayé sur la carte avec le faux bras : réussi.** 7 374 cycles (74 s, 8 tours de démonstration), aucun sauté. Période de 9 980 à 10 020 µs, réveil en 36 µs au pire, attente du verrou de 10 µs au pire. `geler commande` : la carte redémarre seule par le watchdog.
   - La période varie autant qu'avant (9 983 à 10 017 µs à l'essai précédent) : le tick de FreeRTOS était déjà régulier.
   - Reste à vérifier : le cycle avec les vrais servos, et la gigue à l'analyseur logique.
+- **Essais Bluetooth de l'interface**, avec les deux cartes et le faux bras :
+  - **Ligne droite : réussi.** x reste à 297 mm et z entre 108,7 et 109 mm, arrivée à y = 120 mm en 5 à 6 s à 50 %.
+  - **Réglages : réussi.** Base de 0 à 90° en 5 à 6 s à 30 °/s, puis plus vite une fois 60 °/s remis.
+  - **Programmes : essai partiel.** Ajout, lecture, boucle et STOP répondent, mais chaque programme n'avait qu'un point. L'enchaînement est essayé plus bas.
+  - Liaison série : 0 trame perdue, 0 erreur CRC ; 7 920 notifications, 0 sautée ; 70 034 cycles, aucun sauté.
+  - **Navigateur tué pendant un mouvement : défaut trouvé.** Le bras a fini son trajet (90,5°). Windows a gardé la connexion et les abonnements : la WB09KE n'a vu le départ qu'au moins 15 s plus tard (heure de la coupure déduite des fichiers du navigateur).
+  - **Corrigé** : l'interface envoie « je suis là » toutes les 500 ms, et la WB09KE arrête le bras après 2 s de silence (doc 04 § 1). Version WB09KE : 0.4.0. 3 tests de plus, 17 bugs injectés : 15 détectés, un de plus après l'ajout d'une vérification ; le dernier ne change pas le comportement. 
+  - **Réessayé sur la carte avec la 0.4.0 : réussi.** Navigateur tué à 10 % : la WB09KE annonce que le client ne donne plus signe de vie, et la base s'arrête à 23,3° pour une cible à 90°. Le délai exact depuis la coupure n'a pas été mesuré (2 s prévues).
+  - **Programme de 3 points lu en boucle : réussi.** Deux tours complets dans le bon ordre, puis STOP : le bras tient sa position.
 - **Suite** : commander le reste de l'étape 1 (2 × STS3215M 1:345 7,4 V, carte d'adaptation, arrêt d'urgence, analyseur logique).

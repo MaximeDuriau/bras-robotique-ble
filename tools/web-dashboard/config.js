@@ -65,7 +65,11 @@ export const NOMS_SOURCES = ['Aucune', 'Console', 'Liaison BLE'];
 export const NOMS_CAUSES_RESET = { 0: 'mise sous tension', 1: 'watchdog', 2: 'logiciel', 3: 'broche reset', 255: 'inconnue' };
 
 // Valeurs de la caractéristique « Commande système » (doc 04 § 2).
-export const COMMANDE = { ACQUITTER: 1, SAUVEGARDER: 2, STOP: 3, HOME: 4 };
+export const COMMANDE = { ACQUITTER: 1, SAUVEGARDER: 2, STOP: 3, HOME: 4, PRESENCE: 5 };
+
+// « Je suis là » : la Nucleo arrête le bras après 2 s sans rien recevoir (doc 04 § 1), même si
+// Windows garde la connexion d'un navigateur tué. Comprise à partir de cette version de la WB09KE.
+export const PRESENCE = { periodeMs: 500, versionMin: [0, 4, 0] };
 
 // Actions de la caractéristique « Séquence » (doc 03 § 5.3).
 export const ACTION_SEQUENCE = { VIDER: 1, AJOUTER: 2, REJOUER: 3, BOUCLER: 4, SAUVEGARDER: 5 };

@@ -158,7 +158,7 @@ static void test_commande_systeme(void)
         (void)attendre(TYPES[i]);
     }
     TEST_ASSERT_EQUAL_HEX8(SRV_VALEUR, ECRIRE(SRV_COMMANDE, 0));
-    TEST_ASSERT_EQUAL_HEX8(SRV_VALEUR, ECRIRE(SRV_COMMANDE, 5));
+    TEST_ASSERT_EQUAL_HEX8(SRV_VALEUR, ECRIRE(SRV_COMMANDE, 6));
     TEST_ASSERT_EQUAL_HEX8(SRV_LONGUEUR, ECRIRE(SRV_COMMANDE, 3, 0));
     TEST_ASSERT_EQUAL_HEX8(SRV_LONGUEUR, srv_ecrire(&s, SRV_COMMANDE, (const uint8_t[]){3}, 0U));
     msg_commande_t cmd;
@@ -457,6 +457,107 @@ static void test_client_qui_n_ecoute_plus(void)
     TEST_ASSERT_FALSE(s.present);
 }
 
+/* Avance de n ms, un tour de boucle par ms, pendant que la RA4E2 répond. */
+static void tourner(uint32_t n)
+{
+    msg_commande_t cmd;
+    for (uint32_t i = 0U; i < n; i++)
+    {
+        t++;
+        if ((t % 50U) == 0U)
+        {
+            telemetrie(0);
+        }
+        srv_cycle(&s, t);
+        while (prochaine(&cmd))
+        {
+            acquitter(cmd.seq);
+        }
+    }
+}
+
+/* Navigateur tué : la connexion et les abonnements restent, mais plus rien n'arrive. */
+static void test_client_muet(void)
+{
+    msg_commande_t cmd;
+    srv_abonner(&s, SRV_TELE_ARTICULAIRE, true);
+    tourner(3U * SRV_SILENCE_MS); /* jamais de « je suis là » (nRF Connect) : pas surveillé */
+    TEST_ASSERT_TRUE(s.present);
+
+    TEST_ASSERT_EQUAL_HEX8(SRV_OK, ECRIRE(SRV_COMMANDE, SRV_CMD_PRESENCE));
+    TEST_ASSERT_FALSE(prochaine(&cmd)); /* la RA4E2 ne la voit pas */
+    for (unsigned i = 0U; i < 5U; i++)
+    {
+        tourner(SRV_SILENCE_MS - 1U);
+        TEST_ASSERT_TRUE(s.present);
+        TEST_ASSERT_EQUAL_HEX8(SRV_OK, ECRIRE(SRV_COMMANDE, SRV_CMD_PRESENCE));
+    }
+    tourner(SRV_SILENCE_MS - 1U);
+    TEST_ASSERT_EQUAL_HEX8(SRV_OK, ECRIRE(SRV_JOG, 0, 0, 1, 0)); /* une commande compte aussi */
+    tourner(SRV_SILENCE_MS);
+    TEST_ASSERT_TRUE(s.present);
+    TEST_ASSERT_FALSE(s.muet);
+
+    TEST_ASSERT_EQUAL_HEX8(SRV_VALEUR, ECRIRE(SRV_COMMANDE, 9)); /* refusée : pas un signe de vie */
+    t++;
+    srv_cycle(&s, t);
+    TEST_ASSERT_TRUE(s.connecte);
+    TEST_ASSERT_TRUE(s.muet);
+    client_annonce(0U);
+    tourner(10U);
+
+    TEST_ASSERT_EQUAL_HEX8(SRV_OK, ECRIRE(SRV_COMMANDE, SRV_CMD_PRESENCE)); /* il était seulement figé */
+    TEST_ASSERT_FALSE(s.muet);
+    client_annonce(1U);
+    tourner(SRV_SILENCE_MS);
+    TEST_ASSERT_TRUE(s.present);
+}
+
+static void test_client_muet_annule_la_commande(void)
+{
+    msg_commande_t cmd;
+    TEST_ASSERT_EQUAL_HEX8(SRV_OK, ECRIRE(SRV_COMMANDE, SRV_CMD_PRESENCE));
+    srv_cycle(&s, t);
+    t += SRV_SILENCE_MS;
+    telemetrie(0);
+    TEST_ASSERT_TRUE(pas_commander(&p, &(msg_commande_t){.type = MSG_HOME})); /* encore en file */
+    srv_cycle(&s, t);
+    client_annonce(0U);
+    while (prochaine(&cmd))
+    {
+        TEST_ASSERT_NOT_EQUAL(MSG_HOME, cmd.type);
+        acquitter(cmd.seq);
+    }
+}
+
+static void test_presence_sans_ra4e2_ni_client(void)
+{
+    msg_commande_t cmd;
+    t += PAS_MUET_MS;
+    TEST_ASSERT_FALSE(prochaine(&cmd));
+    TEST_ASSERT_EQUAL_HEX8(SRV_OK, ECRIRE(SRV_COMMANDE, SRV_CMD_PRESENCE)); /* la RA4E2 est injoignable */
+    TEST_ASSERT_EQUAL_HEX8(SRV_LONGUEUR, ECRIRE(SRV_COMMANDE, SRV_CMD_PRESENCE, 0));
+
+    srv_connexion(&s, false);
+    (void)ECRIRE(SRV_COMMANDE, SRV_CMD_PRESENCE);
+    TEST_ASSERT_FALSE(s.present);
+    srv_connexion(&s, true); /* le client suivant n'est pas surveillé d'office */
+    tourner(2U * SRV_SILENCE_MS);
+    TEST_ASSERT_TRUE(s.present);
+
+    /* Parti normalement : il n'est pas annoncé muet ensuite. */
+    TEST_ASSERT_EQUAL_HEX8(SRV_OK, ECRIRE(SRV_COMMANDE, SRV_CMD_PRESENCE));
+    srv_abonner(&s, SRV_TELE_ARTICULAIRE, true);
+    srv_abonner(&s, SRV_TELE_ARTICULAIRE, false);
+    tourner(2U * SRV_SILENCE_MS);
+    TEST_ASSERT_FALSE(s.present);
+    TEST_ASSERT_FALSE(s.muet);
+    TEST_ASSERT_EQUAL_HEX8(SRV_OK, ECRIRE(SRV_COMMANDE, SRV_CMD_PRESENCE));
+    srv_connexion(&s, false);
+    tourner(2U * SRV_SILENCE_MS);
+    TEST_ASSERT_FALSE(s.muet);
+}
+
 static void test_nouveau_client_compteurs_a_zero(void)
 {
     uint8_t v[SRV_VALEUR_MAX];
@@ -481,6 +582,8 @@ static void test_pointeurs_nuls(void)
     srv_init(NULL, &p);
     srv_init(&vide, NULL);
     srv_connexion(NULL, true);
+    srv_cycle(NULL, 0U);
+    srv_cycle(&vide, 0U);
     srv_connexion(&vide, true);
     TEST_ASSERT_FALSE(vide.connecte);
     srv_abonner(NULL, SRV_STATUT, true);
@@ -515,6 +618,9 @@ int main(void)
     RUN_TEST(test_statut_notifie_aux_changements);
     RUN_TEST(test_depart_du_client);
     RUN_TEST(test_client_qui_n_ecoute_plus);
+    RUN_TEST(test_client_muet);
+    RUN_TEST(test_client_muet_annule_la_commande);
+    RUN_TEST(test_presence_sans_ra4e2_ni_client);
     RUN_TEST(test_nouveau_client_compteurs_a_zero);
     RUN_TEST(test_pointeurs_nuls);
     return UNITY_END();

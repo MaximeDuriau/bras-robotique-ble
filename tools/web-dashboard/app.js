@@ -4,7 +4,7 @@
 
 import {
   NOMS_ARTICULATIONS, BUTEES, POSITION_REPOS, ETAT, STATUT, NOMS_ETATS, NOMS_DEFAUTS, NOMS_STATUTS,
-  NOMS_SOURCES, NOMS_CAUSES_RESET, COMMANDE, ACTION_SEQUENCE, JOG, PARAMS_DEFAUT,
+  NOMS_SOURCES, NOMS_CAUSES_RESET, COMMANDE, PRESENCE, ACTION_SEQUENCE, JOG, PARAMS_DEFAUT,
 } from './config.js';
 import * as P from './protocole.js';
 import { cinematiqueDirecte, cinematiqueInverse, dansButees, dureeMinimale, dureeLigne } from './cinematique.js';
@@ -127,10 +127,40 @@ async function connecter(nouveau) {
   cible.modifiee = false;
   vue.effacerTrace();
   for (const m of mesures) m.points = [];
+  signalerPresence(); // avant toute commande : la Nucleo surveille à partir du premier signal
   majConnexion();
   journal(nouveau instanceof SimulateurBras ? 'Simulation démarrée' : `Connecté à ${nouveau.nom}`);
   await lireInfos();
   await lireParams();
+}
+
+// Le minuteur est dans un worker : ceux d'une page réduite peuvent être ralentis à un par minute.
+const minuteurPresence = new Worker('minuteur.js');
+let presenceEnVol = false;
+
+/**
+ * « Je suis là ». Pendant un jog, les ordres eux-mêmes servent de signal : une écriture de plus
+ * dans la file Bluetooth les retarderait, et l'homme mort (200 ms) ferait hésiter le bras.
+ */
+async function signalerPresence() {
+  if (!transport || presenceEnVol || jogActif) return;
+  presenceEnVol = true;
+  try {
+    await transport.ecrire('commande', P.encoderCommande(COMMANDE.PRESENCE));
+  } catch {
+    // Annulé par STOP ou refusé : le suivant part dans une demi-seconde.
+  } finally {
+    presenceEnVol = false;
+  }
+}
+minuteurPresence.addEventListener('message', () => { if (document.body.dataset.connexion === 'oui') signalerPresence(); });
+minuteurPresence.postMessage(PRESENCE.periodeMs);
+
+/** La Nucleo a un programme d'avant le signal de présence. */
+function sansPresence(version) {
+  if (!version) return false; // inconnue : rien à affirmer
+  const k = version.findIndex((v, i) => v !== PRESENCE.versionMin[i]);
+  return k >= 0 && version[k] < PRESENCE.versionMin[k];
 }
 
 function surDeconnexion(ancien) {
@@ -180,6 +210,9 @@ async function lireInfos() {
       ['Servos détectés', `${presents} sur 6`],
       ['Tension au démarrage', `${nombre(i.tensionServosMv / 1000, 1)} V`],
     ];
+    if (sansPresence(i.versionWb)) {
+      journal("Programme de la Nucleo trop ancien : si l'interface plante, le bras finira son mouvement. Mets la Nucleo à jour.", true);
+    }
     $('infos').replaceChildren(...lignes.flatMap(([a, b]) => [creer('dt', { textContent: a }), creer('dd', { textContent: b })]));
     majProgramme();
   } catch (e) {
@@ -602,7 +635,7 @@ function stop() {
   commander('commande', () => P.encoderCommande(COMMANDE.STOP), 'STOP', { urgent: true });
 }
 // Page fermée ou rechargée pendant un mouvement : ne pas laisser le bras finir seul. La Nucleo
-// l'arrête aussi d'elle-même quand la page n'écoute plus ; ceci est une sécurité de plus.
+// l'arrête aussi d'elle-même quand la page n'écoute plus ou ne signale plus sa présence.
 window.addEventListener('pagehide', () => {
   if (transport && [ETAT.MOUVEMENT, ETAT.MANUEL].includes(mesure?.etat)) stop();
 });

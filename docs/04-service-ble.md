@@ -2,6 +2,7 @@
 
 | Version | Date | Statut |
 |---|---|---|
+| 0.4 | 23/12/2026 | Signal de présence du client (commande système 5) |
 | 0.3 | 22/12/2026 | Service écrit : codes d'erreur, comportement à la déconnexion |
 | 0.2 | 18/12/2026 | Brouillon — service du bras robotique |
 | 0.1 | 16/12/2026 | Service du moteur DC |
@@ -33,6 +34,12 @@
 
 Fermer la page web ne coupe pas tout de suite la connexion : Windows l'a gardée environ 12 s de plus (mesuré le 23/12/2026). Il coupe par contre les abonnements. La WB09KE traite donc **l'arrêt de l'abonnement à la télémétrie articulaire comme un départ du client**. Un réabonnement ou une commande valide compte comme un retour.
 
+**Navigateur tué** (plantage, Gestionnaire des tâches) : Windows peut garder la connexion **et** les abonnements plus de 15 s (essai du 23/12/2026). Le client envoie donc « je suis là » (commande système 5) toutes les 500 ms :
+
+- Après **2 s sans aucune écriture valide**, la WB09KE considère le client comme parti. Toutes les commandes comptent, pas seulement la 5 : pendant un jog, l'interface n'envoie que les `JOG`.
+- La surveillance commence au premier « je suis là » de la connexion. Un client qui n'en envoie jamais, comme nRF Connect, n'est **pas** protégé contre ce cas.
+- Début de l'arrêt contrôlé : environ 2,1 s après la dernière écriture reçue.
+
 En pilotage manuel, l'homme mort (ES-04) arrête le bras bien avant : 200 ms après le dernier `JOG` reçu.
 
 ## 2. Service GATT « Robot Arm »
@@ -51,7 +58,7 @@ Base : b485xxxx-9364-481c-8e1a-136089e05923
 | Mouvement articulaire | `b4850004-…` | Write | 12 octets, structure `cible_articulaire` | `MOVE_JOINTS` |
 | Mouvement cartésien | `b4850005-…` | Write | 13 octets, structure `cible_pose` | `MOVE_POSE` |
 | Jog | `b4850006-…` | **Write Without Response** | 4 octets | `JOG` (non acquitté) |
-| Commande système | `b4850007-…` | Write | `u8` : 1 = acquitter le défaut, 2 = sauvegarder les paramètres, 3 = STOP, 4 = HOME | `ACK_FAULT` / `SAVE_PARAMS` / `STOP` / `HOME` |
+| Commande système | `b4850007-…` | Write | `u8` : 1 = acquitter le défaut, 2 = sauvegarder les paramètres, 3 = STOP, 4 = HOME, 5 = « je suis là » (§ 1) | `ACK_FAULT` / `SAVE_PARAMS` / `STOP` / `HOME` ; 5 reste sur la WB09KE |
 | Séquence | `b4850008-…` | Write | 2 octets : `action`, `numero` | `SEQUENCE` |
 | Télémétrie articulaire | `b4850009-…` | Notify | 20 octets, structure `telemetrie_articulaire` | `TELEMETRY_JOINTS` |
 | Télémétrie pose | `b485000a-…` | Notify | 20 octets, structure `telemetrie_pose` | `TELEMETRY_POSE` |
@@ -98,7 +105,7 @@ Chaque caractéristique porte un descripteur de description (*Characteristic Use
 2. Elle envoie `GET_INFO` puis `GET_PARAMS` pour rafraîchir ses valeurs mémorisées.
 3. Le client s'abonne aux deux télémétries et au « Statut passerelle ».
 
-**À la déconnexion**, ou quand le client se désabonne de la télémétrie articulaire (étapes 1 et 2)
+**À la déconnexion**, quand le client se désabonne de la télémétrie articulaire, ou quand il ne donne plus signe de vie (étapes 1 et 2)
 1. Le bit « client BLE connecté » repasse à 0 : si le bras bouge sur ordre de la liaison, la RA4E2 fait un arrêt contrôlé puis tient la position (ES-03).
 2. Les commandes en attente sont annulées, **y compris celle en cours** : réémise après le départ du client, elle ferait bouger le bras sans personne aux commandes.
 3. La WB09KE relance l'advertising rapide.

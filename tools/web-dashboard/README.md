@@ -30,6 +30,7 @@ Sans le lanceur (autre système, Android) : `python -m http.server 8765 --bind 1
 | `cinematique.js` | Cinématique directe et inverse, durées minimales des trajets (doc 08), mêmes formules que le firmware |
 | `simulateur.js` | Simulateur du contrôleur : machine à états, validation des commandes, trajectoires, homme mort, télémétrie |
 | `ble.js` | Connexion Web Bluetooth au vrai bras, avec une file pour ne jamais lancer deux opérations GATT à la fois ; STOP annule ce qui y attend |
+| `minuteur.js` | Minuteur du signal « je suis là », dans un worker pour ne pas ralentir quand la fenêtre est réduite |
 | `vue3d.js` | Le bras, le bras visé, la trace, la poignée et la caméra |
 | `rendu.js` | Dessin 3D en WebGL2, sans dépendance |
 | `../interface.py`, `../interface.cmd` | Lanceur : serveur local et fenêtre |
@@ -44,8 +45,9 @@ Sans le lanceur (autre système, Android) : `python -m http.server 8765 --bind 1
 
 - Interface, dans un navigateur : poignée 3D, mouvement, STOP en plein trajet, jog à la souris et au clavier, réglages refusés hors bornes, perte des mesures, déconnexion.
 - `ble.js`, avec un faux Bluetooth lent : jamais deux opérations à la fois, ordres en attente annulés par STOP.
+- Signal « je suis là », avec le même faux Bluetooth : toutes les 500 ms, aucun pendant un jog (ordres espacés de 67 ms au plus), continue malgré des STOP répétés, s'arrête à la déconnexion. Pas encore vérifié : fenêtre réduite longtemps.
 
-Avec les deux cartes et le faux bras de la RA4E2, en Bluetooth depuis un PC (22/12/2026) : connexion, couple, jog, pince, mouvement, STOP en plein trajet, fermeture de l'interface pendant un mouvement (23/12/2026). Reste à essayer : réglages, programmes, ligne droite.
+Avec les deux cartes et le faux bras de la RA4E2, en Bluetooth depuis un PC (22/12/2026) : connexion, couple, jog, pince, mouvement, STOP en plein trajet, fermeture de l'interface pendant un mouvement (23/12/2026). Ligne droite, réglages, programme de 3 points en boucle, et navigateur tué pendant un mouvement avec la WB09KE 0.4.0 (23/12/2026).
 
 ## Valeurs provisoires
 

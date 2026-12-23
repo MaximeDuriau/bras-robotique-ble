@@ -125,14 +125,15 @@ static void afficher_ble(char *ligne, size_t taille)
     }
 }
 
-/* Windows peut garder la connexion après la fermeture de la page : le départ se voit ici d'abord. */
+/* Windows peut garder la connexion après la fermeture de l'interface : le départ se voit ici d'abord. */
 static void afficher_presence(void)
 {
     static bool absent;
     const bool maintenant_absent = service.connecte && !service.present;
     if (maintenant_absent && !absent)
     {
-        pc_ecrire("Bluetooth : le client n'écoute plus, le bras s'arrête\r\n");
+        pc_ecrire(service.muet ? "Bluetooth : le client ne donne plus signe de vie, le bras s'arrête\r\n"
+                               : "Bluetooth : le client n'écoute plus, le bras s'arrête\r\n");
     }
     absent = maintenant_absent;
 }
@@ -199,6 +200,7 @@ void app_cycle(void)
     if (ble_pret)
     {
         pile_ble_cycle(maintenant);
+        srv_cycle(&service, maintenant); /* avant pas_prochain() : le HEARTBEAT part dans ce tour */
     }
     for (size_t i = 0U; i < (sizeof boutons / sizeof boutons[0]); i++)
     {

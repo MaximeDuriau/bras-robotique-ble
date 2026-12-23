@@ -24,6 +24,7 @@ static bool valide(const service_t *s, srv_carac_t carac)
 static void presence(service_t *s, bool present)
 {
     s->present = present;
+    s->muet = false;
     pas_client(s->passerelle, present);
 }
 
@@ -34,6 +35,8 @@ void srv_connexion(service_t *s, bool connecte)
         return;
     }
     s->connecte = connecte;
+    s->surveille = false;
+    s->signe = false;
     (void)memset(s->abonne, 0, sizeof s->abonne);
     (void)memset(s->due, 0, sizeof s->due);
     if (connecte)
@@ -55,6 +58,28 @@ void srv_abonner(service_t *s, srv_carac_t carac, bool actif)
         s->abonne[carac] = actif;
         /* Le statut change rarement : le client reçoit tout de suite la valeur du moment. */
         s->due[carac] = actif && (carac == SRV_STATUT);
+    }
+}
+
+void srv_cycle(service_t *s, uint32_t maintenant_ms)
+{
+    if (!valide(s, SRV_MODE))
+    {
+        return;
+    }
+    if (s->signe)
+    {
+        s->signe = false;
+        s->t_signe = maintenant_ms;
+    }
+    else if (s->surveille && s->present && ((maintenant_ms - s->t_signe) >= SRV_SILENCE_MS))
+    {
+        presence(s, false);
+        s->muet = true;
+    }
+    else
+    {
+        /* rien à signaler */
     }
 }
 
@@ -99,6 +124,11 @@ static srv_code_t lire_commande(const uint8_t *octets, size_t n, msg_commande_t 
     return SRV_OK;
 }
 
+static bool est_presence(srv_carac_t carac, const uint8_t *octets, size_t n)
+{
+    return (carac == SRV_COMMANDE) && (n == 1U) && (octets[0] == SRV_CMD_PRESENCE);
+}
+
 static srv_code_t decoder(srv_carac_t carac, const uint8_t *octets, size_t n, msg_commande_t *cmd)
 {
     if (carac == SRV_COMMANDE)
@@ -128,11 +158,22 @@ srv_code_t srv_ecrire(service_t *s, srv_carac_t carac, const uint8_t *octets, si
     {
         return SRV_ECRITURE_INTERDITE;
     }
+    if (est_presence(carac, octets, n)) /* acceptée même si la RA4E2 ne répond pas */
+    {
+        if (s->connecte)
+        {
+            s->surveille = true;
+            s->signe = true;
+            presence(s, true);
+        }
+        return SRV_OK;
+    }
     const srv_code_t code = decoder(carac, octets, n, &cmd);
     if (code != SRV_OK)
     {
         return code;
     }
+    s->signe = true;
     if (!s->passerelle->joignable)
     {
         return SRV_INJOIGNABLE;
