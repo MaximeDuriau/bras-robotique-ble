@@ -425,6 +425,51 @@ static void test_bus(void)
     TEST_ASSERT_NOT_NULL(strstr(tampon, "échec"));
 }
 
+static void test_memoire(void)
+{
+    con_interpreter("sauver", &o);
+    TEST_ASSERT_EQUAL(CON_COMMANDE, o.type);
+    TEST_ASSERT_EQUAL_HEX8(MSG_SAVE_PARAMS, o.commande.type);
+    con_interpreter("seq sauver 3", &o);
+    TEST_ASSERT_EQUAL(CON_COMMANDE, o.type);
+    TEST_ASSERT_EQUAL_HEX8(MSG_SEQUENCE, o.commande.type);
+    TEST_ASSERT_EQUAL_UINT8(DISP_SEQ_SAUVER, o.commande.u.sequence.action);
+    TEST_ASSERT_EQUAL_UINT8(3U, o.commande.u.sequence.numero);
+    con_interpreter("memoire", &o);
+    TEST_ASSERT_EQUAL(CON_MEMOIRE, o.type);
+    con_interpreter("memoire effacer", &o);
+    TEST_ASSERT_EQUAL(CON_MEMOIRE_EFFACER, o.type);
+    static const char *const FAUX[] = {"memoire efface", "memoire effacer tout"};
+    for (size_t i = 0U; i < (sizeof FAUX / sizeof FAUX[0]); i++)
+    {
+        con_interpreter(FAUX[i], &o);
+        TEST_ASSERT_EQUAL_MESSAGE(CON_ERREUR, o.type, FAUX[i]);
+    }
+
+    con_texte_t t;
+    con_texte_init(&t, tampon, sizeof tampon);
+    const sto_fiche_t rien[STO_NB_FICHES] = {{STO_VIDE, 0U, 0U}};
+    con_ajouter_memoire(&t, rien, 0U);
+    TEST_ASSERT_EQUAL_STRING("réglages     jamais sauvegardés, valeurs par défaut au démarrage\n"
+                             "séquence 0   jamais sauvegardée\nséquence 1   jamais sauvegardée\n"
+                             "séquence 2   jamais sauvegardée\nséquence 3   jamais sauvegardée\n",
+                             tampon);
+    con_texte_init(&t, tampon, sizeof tampon);
+    const sto_fiche_t f[STO_NB_FICHES] = {
+        {STO_GARDEE, 12U, 0U}, {STO_GARDEE, 1U, 32U}, {STO_GARDEE, 2U, 1U}, {STO_REFUSEE, 4U, 3U}, {STO_GARDEE, 7U, 0U}};
+    con_ajouter_memoire(&t, f, 45000U);
+    TEST_ASSERT_EQUAL_STRING("réglages     écriture n° 12\n"
+                             "séquence 0   32 points, écriture n° 1\nséquence 1   1 point, écriture n° 2\n"
+                             "séquence 2   hors des limites, ignorée au démarrage\n"
+                             "séquence 3   vide, écriture n° 7\nécriture la plus longue 45000 us\n",
+                             tampon);
+    const sto_fiche_t refuses[STO_NB_FICHES] = {{STO_REFUSEE, 1U, 0U}};
+    con_texte_init(&t, tampon, sizeof tampon);
+    con_ajouter_memoire(&t, refuses, 0U);
+    TEST_ASSERT_NOT_NULL(strstr(tampon, "réglages     hors des limites, ignorés au démarrage\n"));
+    con_ajouter_memoire(&t, NULL, 0U);
+}
+
 static void test_tension(void)
 {
     con_interpreter("tension", &o);
@@ -571,7 +616,7 @@ static void test_aide(void)
 {
     static const char *const NOMS[] = {"maintien", "relache", "aller", "pose",    "ligne", "repos", "pince",
                                        "jog",      "stop",    "acquitter", "seq", "bloquer", "geler", "demo", "etat",
-                                       "stats",    "ping",    "aide",  "liaison", "bus", "tension"};
+                                       "stats",    "ping",    "aide",  "liaison", "bus", "tension", "sauver", "memoire"};
     for (size_t i = 0U; i < (sizeof NOMS / sizeof NOMS[0]); i++)
     {
         TEST_ASSERT_NOT_NULL_MESSAGE(strstr(con_aide(), NOMS[i]), NOMS[i]);
@@ -755,6 +800,7 @@ int main(void)
     RUN_TEST(test_jog_jusqu_au_bras);
     RUN_TEST(test_pointeurs_nuls);
     RUN_TEST(test_bus);
+    RUN_TEST(test_memoire);
     RUN_TEST(test_tension);
     return UNITY_END();
 }

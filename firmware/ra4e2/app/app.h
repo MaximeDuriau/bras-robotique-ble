@@ -41,6 +41,9 @@ typedef struct
     uint32_t liaison_max_us;        /**< Calcul hors verrou compris */
     uint32_t liaison_verrou_max_us; /**< Plus longue durée où la liaison garde le verrou */
 
+    /* Data flash (EF-14) */
+    uint32_t memoire_max_us; /**< Sauvegarde la plus longue, attentes comprises (< 100 000) */
+
     /* Watchdog matériel : rafraîchissements */
     uint32_t cause_reset; /**< CAUSE_* du dernier redémarrage */
     uint32_t watchdog_nb;

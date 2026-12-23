@@ -136,4 +136,13 @@ Une entrée par séance : ce qui a été fait, les problèmes rencontrés et leu
   - **Corrigé** : l'interface envoie « je suis là » toutes les 500 ms, et la WB09KE arrête le bras après 2 s de silence (doc 04 § 1). Version WB09KE : 0.4.0. 3 tests de plus, 17 bugs injectés : 15 détectés, un de plus après l'ajout d'une vérification ; le dernier ne change pas le comportement. 
   - **Réessayé sur la carte avec la 0.4.0 : réussi.** Navigateur tué à 10 % : la WB09KE annonce que le client ne donne plus signe de vie, et la base s'arrête à 23,3° pour une cible à 90°. Le délai exact depuis la coupure n'a pas été mesuré (2 s prévues).
   - **Programme de 3 points lu en boucle : réussi.** Deux tours complets dans le bon ordre, puis STOP : le bras tient sa position.
+- **Sauvegarde en data flash** (EF-14) : réglages et programmes gardés après extinction. `SAVE_PARAMS` et `SEQUENCE` sauvegarder ne rendent plus `ERREUR_INTERNE` d'office.
+  - Chaque fiche existe en deux copies : une coupure pendant l'écriture ne perd jamais la sauvegarde précédente. Testé sur PC en coupant à chacune des opérations.
+  - L'écriture se fait hors du verrou, et l'ACK attend le vrai résultat.
+  - Problème évité : `memoire effacer` dure plus longtemps que le délai du watchdog. Une sauvegarde venue du Bluetooth au même moment aurait attendu sans donner signe de vie, et la carte aurait redémarré.
+  - Console : `sauver`, `seq sauver n`, `memoire`, `memoire effacer` ; durée dans `stats`.
+  - 20 tests de plus, 51 bugs injectés, tous détectés (5 seulement après l'ajout de vérifications). Compilé avec le faux bras et avec les vrais servos.
+  - **Écriture essayée sur la carte avec le faux bras : réussie.** Réglages et programme de 2 points écrits deux fois, en 3,9 ms au pire (un bloc chacun). 20 374 cycles, aucun sauté ; période de 9 978 à 10 022 µs ; watchdog rafraîchi toutes les 60 ms au plus.
+  - **Relecture après une coupure de l'alimentation : réussie.** Le programme et les réglages sont revenus (constaté à l'essai, sans relevé de console).
+  - Reste à mesurer : la durée d'écriture d'un programme de 32 points (7 blocs).
 - **Suite** : commander le reste de l'étape 1 (2 × STS3215M 1:345 7,4 V, carte d'adaptation, arrêt d'urgence, analyseur logique).

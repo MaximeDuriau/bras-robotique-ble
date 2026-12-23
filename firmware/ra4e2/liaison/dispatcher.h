@@ -19,8 +19,9 @@
  * Toutes les commandes reçues ici ont la source LIAISON. Les mouvements partent de la
  * consigne courante (`consigne`), que la tâche commande fait avancer avec mvt_avancer().
  *
- * Pas encore écrite : la data flash (SAVE_PARAMS et SEQUENCE sauvegarder → ERREUR_INTERNE
- * après la vérification de l'état).
+ * SAVE_PARAMS et SEQUENCE sauvegarder suivent les mêmes trois temps : la photo copie ce qu'il faut
+ * écrire, sto_executer() (taches/stockage.h) l'écrit SANS verrou après disp_calculer(), et l'ACK
+ * donne le vrai résultat. Sans cet appel, la réponse est ERREUR_INTERNE.
  * JOG : à l'entrée en MANUEL, le jog (`jog`) part de la consigne tenue ; chaque JOG accepté
  * lui donne le nouvel ordre. La tâche commande le fait avancer avec jog_avancer().
  * SEQUENCE : vider et ajouter en RELACHE ou MAINTIEN (le point ajouté est la position mesurée
@@ -105,7 +106,7 @@ typedef struct
 /** Mouvement préparé hors verrou. */
 typedef struct
 {
-    bool utile;              /**< Commande de mouvement à préparer (ni réémission, ni autre commande) */
+    bool utile;              /**< Mouvement ou sauvegarde à préparer (ni réémission, ni autre commande) */
     msg_commande_t commande;
     source_t source;         /**< Qui la demande */
     machine_t machine;       /**< Photo */
@@ -113,6 +114,9 @@ typedef struct
     int16_t consigne[PLAN_NB_ARTICULATIONS]; /**< Photo */
     statut_t statut;         /**< Résultat du calcul */
     mouvement_t mvt;         /**< Valable si statut == OK */
+    bool a_ecrire;           /**< Sauvegarde acceptée : `params` ou `sequence` à écrire */
+    msg_params_t params;     /**< Photo, pour SAVE_PARAMS */
+    sequence_t sequence;     /**< Photo, pour SEQUENCE sauvegarder */
 } disp_preparation_t;
 
 /**
@@ -120,6 +124,9 @@ typedef struct
  * @return STATUT_HORS_LIMITES si les paramètres sortent de leurs bornes ou si les butées sont invalides.
  */
 statut_t disp_init(controleur_t *c, const disp_config_t *config);
+
+/** @brief À appeler au démarrage, après avoir rempli `c->sequences` : INFO les annonce. */
+void disp_sequences_relues(controleur_t *c);
 
 /**
  * @brief Traite un paquet valide reçu de la WB09KE.

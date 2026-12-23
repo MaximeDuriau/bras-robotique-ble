@@ -84,7 +84,7 @@ app/        Tâches FreeRTOS et pilotes : bus servos (SCI 1 Mbit/s), liaison UAR
 | `liaison` | 4 | Octets UART reçus, et toutes les 50 ms | Trames de la WB09KE, ACK, télémétrie |
 | `planification` | 3 | Nouvelle commande de mouvement | Validation (butées, atteignabilité), cinématique inverse de la cible, préparation de la trajectoire |
 | `mesures` | 3 | Toutes les 20 ms | Tension de l'alimentation servos (ADC), donc détection de l'arrêt d'urgence |
-| `stockage` | 2 | Demande de sauvegarde | Écriture en data flash (peut bloquer quelques ms) |
+| ~~`stockage`~~ | – | Demande de sauvegarde | Pas de tâche : la tâche qui a reçu la commande écrit en data flash, hors du verrou (« Sauvegarde » plus bas) |
 | `console` | 1 | Caractères reçus | Commandes de test, affichage |
 
 ### 4.3 Cycle de commande (10 ms)
@@ -150,6 +150,13 @@ Une version antérieure de ce tableau faisait accepter le mouvement par la super
   - L'interruption du bus des servos réveille la même tâche. Un cycle ne commence donc que si le compteur de l'interruption du GPT a avancé, jamais sur une simple notification.
   - Si le GPT s'arrête, `commande` ne se signale plus et le watchdog redémarre la carte.
   - `stats` donne le retard entre l'interruption et la tâche, lu sur le compteur du GPT.
+- **Sauvegarde** (EF-14 : `taches/stockage`, testé sur PC ; `app/flash_donnees`, pilote `r_flash_hp` de FSP) :
+  - Cinq fiches indépendantes : les paramètres et chacune des 4 séquences. En sauvegarder une ne touche pas aux autres.
+  - Chaque fiche a **deux copies**, avec un numéro d'écriture, une version de format et un CRC-16. On écrit toujours sur la plus ancienne, puis on relit pour vérifier. Une coupure pendant l'écriture laisse donc la sauvegarde précédente intacte.
+  - Les 4 Ko sont découpés en 64 blocs de 64 octets : 2 pour les paramètres, 7 par copie de séquence, soit 58 utilisés.
+  - Mêmes trois temps qu'un mouvement : `disp_photographier` copie ce qu'il faut écrire, `sto_executer` écrit **hors du verrou**, `disp_installer` répond. L'`ACK` donne donc le vrai résultat de l'écriture.
+  - L'écriture se fait bloc par bloc, avec une pause d'un tick au plus entre deux opérations. `commande` et `supervision`, plus prioritaires, ne sont pas retardées. La tâche `liaison` donne un signe de vie à chaque pause, sinon le watchdog redémarrerait la carte.
+  - Au démarrage, chaque valeur est revérifiée : bornes des paramètres, butées de chaque point. Une fiche hors limites est ignorée en entier.
 - **Console** (`taches/console`, `app/rtt`) : du texte par la sonde J-Link (SEGGER RTT). Les commandes passent par `disp_preparer`, `disp_calculer` et `disp_executer` avec la source CONSOLE : mêmes contrôles que pour le téléphone, mais elles ne touchent ni la surveillance de la liaison ni l'anti-doublon. Un jog est renouvelé par la carte pendant 5 s au plus. Si le terminal se ferme, un mouvement déjà lancé se termine, et un rejeu en boucle continue : c'est un outil de mise au point, l'arrêt d'urgence reste la vraie sécurité. La tâche n'est pas surveillée par le watchdog.
 
 - **Ligne droite abandonnée** : `mvt_interrompu` signale une ligne droite abandonnée en route (singularité). Le bras revient en MAINTIEN, sans défaut.

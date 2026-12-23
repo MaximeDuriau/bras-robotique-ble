@@ -72,7 +72,7 @@ La colonne « Version » renvoie aux phases du [plan de développement](06-plan-
 | EF-11 | Depuis un client BLE, l'utilisateur peut changer de mode, envoyer un mouvement articulaire ou cartésien, piloter en manuel (jog), commander la pince, gérer les séquences et acquitter un défaut. | V3 | Test avec nRF Connect |
 | EF-12 | Le système envoie en BLE les angles des 6 articulations à 20 Hz, et la pose, le courant et la tension à 5 Hz. | V3 | Test |
 | EF-13 | Une page web (Web Bluetooth) affiche le bras en 3D en temps réel et permet de le piloter. | V3 (bonus) | Démo |
-| EF-14 | Les paramètres et jusqu'à 4 séquences de 32 points sont sauvegardés en data flash et rechargés au démarrage. | V4 | Coupure puis redémarrage |
+| EF-14 | Les paramètres et jusqu'à 4 séquences de 32 points sont sauvegardés en data flash, à la demande, et rechargés au démarrage. | V4 | Coupure puis redémarrage |
 
 ### 4.2 Exigences de performance (EP)
 

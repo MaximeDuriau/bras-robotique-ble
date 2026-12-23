@@ -10,6 +10,9 @@
  * (disp_photographier, disp_calculer, disp_installer). Le mutex a l'héritage de priorité : une
  * tâche lente qui le tient passe temporairement à la priorité de `commande`.
  *
+ * La data flash s'écrit aussi hors du verrou, dans la tâche qui a reçu la commande (sauvegarder) : l'ACK
+ * attend le vrai résultat. `verrou_memoire` empêche deux écritures à la fois.
+ *
  * La tâche console n'est pas surveillée par le watchdog : c'est un outil de mise au point.
  *
  * Le bus des servos appartient à la tâche `commande`, hors du verrou : un échange dure environ
@@ -32,12 +35,14 @@
 #include "choix_bras.h"
 #include "commande.h"
 #include "console.h"
+#include "flash_donnees.h"
 #include "horloge.h"
 #include "liaison_uart.h"
 #include "rtt.h"
 #include "scenario.h"
 #include "semphr.h"
 #include "serie.h"
+#include "stockage.h"
 #include "supervision.h"
 #include "task.h"
 #include "telemetrie.h"
@@ -74,6 +79,7 @@ volatile app_stats_t g_app_stats;
 extern bsp_leds_t g_bsp_leds;
 
 static SemaphoreHandle_t verrou;
+static SemaphoreHandle_t verrou_memoire; /* data flash : une écriture à la fois. Jamais pris avec `verrou` */
 static TaskHandle_t taches[APP_NB_TACHES]; /* commande, supervision, mesures, liaison, console */
 
 /* --- État partagé, protégé par `verrou` --------------------------------------------------- */
@@ -95,6 +101,10 @@ static bool bras_bloque;  /* demandé par la console */
 /* À la tâche `commande` avec les vrais servos ; sinon son bus sert aux essais de la console. */
 static bras_servos_t servos;
 static uint8_t servos_trouves;
+
+/* Protégé par `verrou_memoire`. */
+static sto_t stockage;
+static bool ecrit_pour_liaison;
 
 /* À la tâche `liaison` ; la console lit seulement les compteurs. */
 static serie_t serie;
@@ -334,7 +344,52 @@ static void lire_telemesures(tele_mesures_t *mesures)
 #endif
 }
 
-/* Recevra les trames de la WB09KE. Pour l'instant, le scénario joue le rôle du téléphone. */
+/* --- Data flash (EF-14) --------------------------------------------------------------------- */
+
+/*
+ * Une écriture dure plus longtemps que la période de la liaison, et `memoire effacer` plus longtemps
+ * que le watchdog : sans ce signe de vie, la carte redémarrerait. Il ne cache pas un blocage, car
+ * chaque opération a son propre délai dans le pilote.
+ */
+static void liaison_vivante(void)
+{
+    prendre();
+    sup_signaler_vivante(&supervision, SUP_TACHE_LIAISON);
+    rendre();
+}
+
+/* Après chaque opération sur un bloc : `mesures` et la console peuvent tourner. */
+static void pause_memoire(void *ctx)
+{
+    (void)ctx;
+    vTaskDelay(1U);
+    if (ecrit_pour_liaison)
+    {
+        liaison_vivante();
+    }
+}
+
+/* Écrit la sauvegarde demandée, s'il y en a une. Sans verrou : le cycle de commande continue. */
+static void sauvegarder(disp_preparation_t *preparation, bool liaison)
+{
+    if (!preparation->utile || !preparation->a_ecrire)
+    {
+        return;
+    }
+    const uint32_t debut = horloge_us();
+    while (xSemaphoreTake(verrou_memoire, pdMS_TO_TICKS(SUP_PERIODE_MS)) != pdTRUE)
+    {
+        if (liaison)
+        {
+            liaison_vivante(); /* la console écrit ou efface */
+        }
+    }
+    ecrit_pour_liaison = liaison;
+    sto_executer(&stockage, preparation);
+    (void)xSemaphoreGive(verrou_memoire);
+    retenir_max(&g_app_stats.memoire_max_us, us_depuis(debut));
+}
+
 /* Une commande, d'un bout à l'autre. Le mouvement est calculé hors du verrou. */
 static void liaison_traiter(const paquet_t *paquet, disp_reponses_t *reponses)
 {
@@ -349,8 +404,9 @@ static void liaison_traiter(const paquet_t *paquet, disp_reponses_t *reponses)
     const uint32_t duree_photo = us_depuis(section);
     rendre();
 
-    /* 2. Sans verrou : jusqu'à 2,5 ms pour une ligne droite. */
+    /* 2. Sans verrou : jusqu'à 2,5 ms pour une ligne droite, quelques dizaines de ms pour une sauvegarde. */
     disp_calculer(&preparation);
+    sauvegarder(&preparation, true);
 
     /* 3. Sous verrou : installation et réponses. */
     prendre();
@@ -480,6 +536,7 @@ static statut_t console_executer(const msg_commande_t *m, etat_t *etat)
     disp_preparer(&controleur, m, SOURCE_CONSOLE, &preparation);
     rendre();
     disp_calculer(&preparation);
+    sauvegarder(&preparation, false);
     prendre();
     lire_mesures(&mesures);
     const statut_t statut =
@@ -556,6 +613,7 @@ static void console_stats(con_texte_t *texte)
     console_stat(texte, "verrou, liaison   ", g_app_stats.liaison_verrou_max_us, " us   (< 100)\n");
     console_stat(texte, "ligne droite      ", g_app_stats.liaison_max_us, " us\n");
     console_stat(texte, "cinématique inv.  ", g_app_stats.ik_max_us, " us   (< 200)\n");
+    console_stat(texte, "sauvegarde        ", g_app_stats.memoire_max_us, " us   (< 100000)\n");
     console_stat(texte, "watchdog, écart   ", g_app_stats.watchdog_ecart_max_ms, " ms   (<= 60, redémarre à ");
     console_stat(texte, "", WATCHDOG_DELAI_MS, ")\ndernier démarrage ");
     con_ajouter_cause_reset(texte, (uint8_t)g_app_stats.cause_reset);
@@ -602,6 +660,36 @@ static void console_tension(con_texte_t *texte)
     const bool surveillee = tension_surveillee;
     rendre();
     con_ajouter_tension(texte, &copie, surveillee);
+}
+
+static void console_memoire(con_texte_t *texte, bool effacer)
+{
+    bool ok = true;
+    if (effacer)
+    {
+        prendre();
+        const etat_t etat = controleur.machine.etat;
+        const statut_t statut = me_autoriser(&controleur.machine, ME_CMD_SAUVER);
+        rendre();
+        if (statut != STATUT_OK)
+        {
+            con_ajouter_resultat(texte, statut, etat);
+            return;
+        }
+    }
+    (void)xSemaphoreTake(verrou_memoire, portMAX_DELAY);
+    if (effacer)
+    {
+        ecrit_pour_liaison = false;
+        ok = sto_effacer(&stockage);
+    }
+    con_ajouter_memoire(texte, stockage.fiches, g_app_stats.memoire_max_us);
+    (void)xSemaphoreGive(verrou_memoire);
+    if (effacer)
+    {
+        con_ajouter(texte, ok ? "effacé : redémarre la carte pour retrouver les valeurs par défaut\n"
+                              : "échec : la mémoire n'est pas toute effacée\n");
+    }
 }
 
 static void console_ordre(console_t *con, const con_ordre_t *ordre, con_texte_t *texte)
@@ -685,6 +773,12 @@ static void console_ordre(console_t *con, const con_ordre_t *ordre, con_texte_t 
         tension_surveillee = ordre->actif;
         rendre();
         con_ajouter(texte, "ok\n");
+        break;
+    case CON_MEMOIRE:
+        console_memoire(texte, false);
+        break;
+    case CON_MEMOIRE_EFFACER:
+        console_memoire(texte, true);
         break;
     case CON_TENSION:
         console_tension(texte);
@@ -840,9 +934,33 @@ static uint16_t demarrer_bras(disp_config_t *config)
     return causes;
 }
 
+/* Réglages gardés, sinon ceux par défaut. Avant disp_init(). */
+static void relire_params(disp_config_t *config)
+{
+    static const sto_memoire_t acces = {.effacer = flash_donnees_effacer,
+                                        .ecrire = flash_donnees_ecrire,
+                                        .lire = flash_donnees_lire,
+                                        .pause = pause_memoire};
+    const bool ouverte = flash_donnees_ouvrir();
+    configASSERT(ouverte);
+    (void)ouverte; /* fermée, chaque écriture échoue et le dit ; la lecture marche */
+    sto_init(&stockage, &acces);
+    (void)sto_lire_params(&stockage, &config->params);
+}
+
+static void relire_sequences(const disp_config_t *config)
+{
+    for (uint8_t i = 0U; i < SEQ_NB_SEQUENCES; i++)
+    {
+        (void)sto_lire_sequence(&stockage, i, config->butees, &controleur.sequences);
+    }
+    disp_sequences_relues(&controleur);
+}
+
 void app_demarrer(void)
 {
-    static StaticSemaphore_t verrou_memoire;
+    static StaticSemaphore_t memoire_verrou;
+    static StaticSemaphore_t memoire_verrou_flash;
     static StaticTask_t tcb[APP_NB_TACHES];
     static StackType_t piles[APP_NB_TACHES][PILE_MOTS] BSP_ALIGN_VARIABLE(BSP_STACK_ALIGNMENT);
     static disp_config_t config;
@@ -854,10 +972,12 @@ void app_demarrer(void)
     config.info.cause_reset = watchdog_cause_reset();
     g_app_stats.cause_reset = config.info.cause_reset;
     const uint16_t causes = demarrer_bras(&config);
+    relire_params(&config);
     /* Hors de l'assert : il peut être désactivé (NDEBUG), pas l'initialisation. */
     statut_t statut = disp_init(&controleur, &config);
     if (statut == STATUT_OK)
     {
+        relire_sequences(&config);
         statut = me_fin_init(&controleur.machine, causes);
     }
     configASSERT(statut == STATUT_OK);
@@ -872,7 +992,8 @@ void app_demarrer(void)
     tele_init(&telemetrie);
     mesurer_ik(&config);
 
-    verrou = xSemaphoreCreateMutexStatic(&verrou_memoire);
+    verrou = xSemaphoreCreateMutexStatic(&memoire_verrou);
+    verrou_memoire = xSemaphoreCreateMutexStatic(&memoire_verrou_flash);
 
     watchdog_demarrer(); /* le premier rafraîchissement vient environ 60 ms après le départ des tâches */
 

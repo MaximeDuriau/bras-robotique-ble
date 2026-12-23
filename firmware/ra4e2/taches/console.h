@@ -22,6 +22,7 @@
 #include "messages.h"
 #include "serie.h"
 #include "servo_bus.h"
+#include "stockage.h"
 #include "tension.h"
 
 #ifdef __cplusplus
@@ -45,6 +46,8 @@ typedef enum
     CON_BUS,        /**< Servos trouvés et compteurs du bus */
     CON_TENSION,    /**< Tension de l'alimentation des servos */
     CON_TENSION_ACTIVE, /**< `actif` : la mesure peut déclencher un défaut avec le faux bras */
+    CON_MEMOIRE,    /**< Ce qui est gardé en data flash */
+    CON_MEMOIRE_EFFACER, /**< Retour aux valeurs par défaut au prochain démarrage */
     CON_BUS_BOUCLE, /**< Essai du port du bus, D11 relié à D12 */
     CON_AIDE,
     CON_PING,
@@ -149,6 +152,9 @@ void con_ajouter_boucle(con_texte_t *t, uint32_t intactes, uint32_t n, uint32_t 
 
 /** @brief Réponse à `tension` : valeur filtrée, ce qu'elle signifie, et si elle est surveillée. */
 void con_ajouter_tension(con_texte_t *t, const tension_t *tension, bool surveillee);
+
+/** @brief Réponse à `memoire` : chaque fiche, et la durée de la plus longue écriture (0 : aucune). */
+void con_ajouter_memoire(con_texte_t *t, const sto_fiche_t fiches[STO_NB_FICHES], uint32_t duree_max_us);
 
 /** @brief « watchdog », « mise sous tension »… d'après un code CAUSE_*. */
 void con_ajouter_cause_reset(con_texte_t *t, uint8_t cause);

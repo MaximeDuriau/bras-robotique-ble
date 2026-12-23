@@ -1,6 +1,24 @@
 /* generated HAL source file - do not edit */
 #include "hal_data.h"
 
+flash_hp_instance_ctrl_t g_flash_donnees_ctrl;
+const flash_cfg_t g_flash_donnees_cfg =
+{ .data_flash_bgo = false, .p_callback = NULL, .p_context = NULL,
+#if defined(VECTOR_NUMBER_FCU_FRDYI)
+    .irq                 = VECTOR_NUMBER_FCU_FRDYI,
+#else
+  .irq = FSP_INVALID_VECTOR,
+#endif
+#if defined(VECTOR_NUMBER_FCU_FIFERR)
+    .err_irq             = VECTOR_NUMBER_FCU_FIFERR,
+#else
+  .err_irq = FSP_INVALID_VECTOR,
+#endif
+  .err_ipl = (BSP_IRQ_DISABLED),
+  .ipl = (BSP_IRQ_DISABLED), };
+/* Instance structure to use this module. */
+const flash_instance_t g_flash_donnees =
+{ .p_ctrl = &g_flash_donnees_ctrl, .p_cfg = &g_flash_donnees_cfg, .p_api = &g_flash_on_flash_hp };
 gpt_instance_ctrl_t g_cadence_ctrl;
 #if 0
 const gpt_extended_pwm_cfg_t g_cadence_pwm_extend =

@@ -328,7 +328,7 @@ static void test_get_params_et_info(void)
     TEST_ASSERT_EQUAL_HEX8(MSG_INFO, r.type);
     TEST_ASSERT_EQUAL_UINT8(q.seq, r.seq);
     msg_info_t info = INFO;
-    info.sequences_non_vides = 0U; /* banque vide au démarrage (data flash en V4) */
+    info.sequences_non_vides = 0U; /* rien de relu au démarrage */
     TEST_ASSERT_EQUAL_MEMORY(&info, &r.u.info, sizeof info);
 
     /* GET_INFO réémis (ACK perdu) : ACK et INFO renvoyés. */
@@ -472,7 +472,8 @@ static void test_sequence_rejeu_avec_les_params(void)
     TEST_ASSERT_EQUAL_FLOAT((float)attendu, c.lecteur.traj.duree_ms);
 }
 
-static void test_sauvegarde_pas_encore_ecrite(void)
+/* Personne n'a écrit entre la photo et la réponse : jamais un faux OK. */
+static void test_sauvegarde_sans_ecriture(void)
 {
     TEST_ASSERT_EQUAL(STATUT_ERREUR_INTERNE, commander(sequence(DISP_SEQ_SAUVER, 0U)));
     TEST_ASSERT_EQUAL(STATUT_ERREUR_INTERNE, commander(cmd(MSG_SAVE_PARAMS)));
@@ -1044,6 +1045,89 @@ static void test_preparation_d_un_autre_paquet(void)
     TEST_ASSERT_EQUAL(ETAT_MAINTIEN, c.machine.etat);
 }
 
+/* La photo garde ce qui était là : la suite n'y change rien, et l'ACK donne le résultat de l'écriture. */
+static void test_sauvegarde_en_trois_temps(void)
+{
+    TEST_ASSERT_EQUAL(STATUT_OK, seq_ajouter(&c.sequences, 2U, &butees, cible_art, 40));
+    const paquet_t p = preparer(sequence(DISP_SEQ_SAUVER, 2U));
+    TEST_ASSERT_TRUE(prep.utile);
+    TEST_ASSERT_TRUE(prep.a_ecrire);
+    TEST_ASSERT_EQUAL_UINT8(1U, prep.sequence.n);
+    TEST_ASSERT_EQUAL_INT16_ARRAY(cible_art, prep.sequence.points[0].angles, N);
+    TEST_ASSERT_EQUAL_INT16(40, prep.sequence.points[0].pince);
+    prep.statut = STATUT_OK;
+    TEST_ASSERT_EQUAL(STATUT_OK, installer(&p));
+    TEST_ASSERT_EQUAL(ETAT_RELACHE, c.machine.etat);
+
+    const paquet_t q = preparer(cmd(MSG_SAVE_PARAMS));
+    TEST_ASSERT_TRUE(prep.a_ecrire);
+    TEST_ASSERT_EQUAL_MEMORY(&PARAMS, &prep.params, sizeof PARAMS);
+    TEST_ASSERT_EQUAL(STATUT_ERREUR_INTERNE, installer(&q)); /* l'écriture a échoué */
+
+    /* Écrite, puis un défaut avant la réponse : le résultat reste vrai. */
+    const paquet_t r = preparer(cmd(MSG_SAVE_PARAMS));
+    prep.statut = STATUT_OK;
+    me_signaler(&c.machine, DEFAUT_RESET_WATCHDOG);
+    TEST_ASSERT_EQUAL(STATUT_OK, installer(&r));
+}
+
+static void test_sauvegarde_refusee_a_la_photo(void)
+{
+    (void)preparer(sequence(DISP_SEQ_SAUVER, 4U));
+    TEST_ASSERT_FALSE(prep.a_ecrire);
+    TEST_ASSERT_EQUAL(STATUT_OK, set_mode(2U));
+    TEST_ASSERT_EQUAL(STATUT_OK, commander(move_joints(cible_art, 0U)));
+    const paquet_t p = preparer(cmd(MSG_SAVE_PARAMS));
+    TEST_ASSERT_FALSE(prep.a_ecrire);
+    TEST_ASSERT_EQUAL(STATUT_REFUSE_ETAT, installer(&p));
+    /* Rien à écrire pour les autres commandes. */
+    (void)preparer(sequence(DISP_SEQ_AJOUTER, 0U));
+    TEST_ASSERT_FALSE(prep.a_ecrire);
+    (void)preparer(cmd(MSG_HOME));
+    TEST_ASSERT_FALSE(prep.a_ecrire);
+    /* Console : la même préparation sert encore et encore. */
+    prep.a_ecrire = true;
+    const msg_commande_t home = cmd(MSG_HOME);
+    disp_preparer(&c, &home, SOURCE_CONSOLE, &prep);
+    TEST_ASSERT_TRUE(prep.utile);
+    TEST_ASSERT_FALSE(prep.a_ecrire);
+}
+
+/* La WB09KE réémet pendant une écriture longue : même ACK, une seule écriture. */
+static void test_sauvegarde_reemise(void)
+{
+    const paquet_t p = preparer(cmd(MSG_SAVE_PARAMS));
+    prep.statut = STATUT_OK;
+    TEST_ASSERT_EQUAL(STATUT_OK, installer(&p));
+    prep.a_ecrire = true;
+    disp_photographier(&c, &p, &prep);
+    TEST_ASSERT_FALSE(prep.utile);
+    TEST_ASSERT_FALSE(prep.a_ecrire);
+    TEST_ASSERT_EQUAL(STATUT_OK, installer(&p));
+}
+
+/* Le OK d'une sauvegarde ne sert jamais pour une autre commande. */
+static void test_sauvegarde_d_une_autre_preparation(void)
+{
+    (void)preparer(cmd(MSG_SAVE_PARAMS));
+    prep.statut = STATUT_OK;
+    const paquet_t p = paquet(cmd(MSG_SAVE_PARAMS));
+    TEST_ASSERT_EQUAL(STATUT_ERREUR_INTERNE, installer(&p));
+    (void)preparer(cmd(MSG_SAVE_PARAMS));
+    prep.statut = STATUT_OK;
+    const paquet_t q = paquet(sequence(DISP_SEQ_SAUVER, 1U));
+    TEST_ASSERT_EQUAL(STATUT_ERREUR_INTERNE, installer(&q));
+}
+
+static void test_sequences_relues(void)
+{
+    TEST_ASSERT_EQUAL(STATUT_OK, seq_ajouter(&c.sequences, 3U, &butees, cible_art, 0));
+    TEST_ASSERT_EQUAL_HEX8(0U, c.info.sequences_non_vides);
+    disp_sequences_relues(&c);
+    TEST_ASSERT_EQUAL_HEX8(0x08U, c.info.sequences_non_vides);
+    disp_sequences_relues(NULL);
+}
+
 static void test_preparation_pointeurs_nuls(void)
 {
     const paquet_t p = paquet(mouvement(0U));
@@ -1170,7 +1254,12 @@ int main(void)
     RUN_TEST(test_sequence_apprentissage_en_maintien);
     RUN_TEST(test_sequence_rejeu);
     RUN_TEST(test_sequence_rejeu_avec_les_params);
-    RUN_TEST(test_sauvegarde_pas_encore_ecrite);
+    RUN_TEST(test_sauvegarde_sans_ecriture);
+    RUN_TEST(test_sauvegarde_en_trois_temps);
+    RUN_TEST(test_sauvegarde_refusee_a_la_photo);
+    RUN_TEST(test_sauvegarde_reemise);
+    RUN_TEST(test_sauvegarde_d_une_autre_preparation);
+    RUN_TEST(test_sequences_relues);
     RUN_TEST(test_un_seul_mouvement);
     RUN_TEST(test_jog_valeurs);
     RUN_TEST(test_jog_repart_de_la_consigne);

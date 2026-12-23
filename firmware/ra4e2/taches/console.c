@@ -244,7 +244,8 @@ static bool sequence(const mots_t *m, msg_commande_t *cmd)
     } ACTIONS[] = {{"vider", DISP_SEQ_VIDER},
                    {"ajouter", DISP_SEQ_AJOUTER},
                    {"jouer", DISP_SEQ_REJOUER},
-                   {"boucle", DISP_SEQ_BOUCLE}};
+                   {"boucle", DISP_SEQ_BOUCLE},
+                   {"sauver", DISP_SEQ_SAUVER}};
     int16_t numero;
     if ((m->n != 3U) || !nombre(m->mot[2], 0U, &numero) || (numero < 0) || (numero >= (int16_t)SEQ_NB_SEQUENCES))
     {
@@ -320,6 +321,7 @@ static bool simple(const char *nom, con_ordre_t *ordre)
                    {"relache", CON_COMMANDE, MSG_SET_MODE, (uint8_t)ETAT_RELACHE},
                    {"repos", CON_COMMANDE, MSG_HOME, 0U},
                    {"stop", CON_COMMANDE, MSG_STOP, 0U},
+                   {"sauver", CON_COMMANDE, MSG_SAVE_PARAMS, 0U},
                    {"acquitter", CON_COMMANDE, MSG_ACK_FAULT, 0U}};
     for (size_t i = 0U; i < (sizeof SIMPLES / sizeof SIMPLES[0]); i++)
     {
@@ -393,7 +395,7 @@ void con_interpreter(const char *ligne, con_ordre_t *ordre)
     else if (est(nom, "seq"))
     {
         ok = sequence(&m, &ordre->commande);
-        usage = "usage : seq <vider|ajouter|jouer|boucle> <0 à 3>";
+        usage = "usage : seq <vider|ajouter|jouer|boucle|sauver> <0 à 3>";
     }
     else if (est(nom, "demo"))
     {
@@ -411,6 +413,12 @@ void con_interpreter(const char *ligne, con_ordre_t *ordre)
     {
         ok = bus(&m, &ordre->type);
         usage = "usage : bus [boucle]";
+    }
+    else if (est(nom, "memoire"))
+    {
+        ordre->type = (m.n == 1U) ? CON_MEMOIRE : CON_MEMOIRE_EFFACER;
+        ok = (m.n == 1U) || ((m.n == 2U) && est(m.mot[1], "effacer"));
+        usage = "usage : memoire [effacer]";
     }
     else if (est(nom, "tension"))
     {
@@ -554,7 +562,9 @@ const char *con_aide(void)
            "  jog axe vitesse [s]         axe 1 à 5 (deg/s), x y z (mm/s), t r (deg/s)\n"
            "  stop                        arrêt en douceur\n"
            "  acquitter                   efface un défaut\n"
-           "  seq vider|ajouter|jouer|boucle n   séquences 0 à 3\n"
+           "  seq vider|ajouter|jouer|boucle|sauver n   séquences 0 à 3\n"
+           "  sauver                      garde les réglages après extinction\n"
+           "  memoire [effacer]           ce qui est gardé après extinction\n"
            "  bloquer on|off              bloque le faux bras (collision)\n"
            "  geler tache                 bloque commande, supervision, mesures ou liaison :\n"
            "                              le watchdog redémarre la carte\n"
@@ -694,6 +704,53 @@ void con_ajouter_boucle(con_texte_t *t, uint32_t intactes, uint32_t n, uint32_t 
     else
     {
         con_ajouter(t, "échec : relie D11 à D12 par un fil, sans aucun servo\n");
+    }
+}
+
+static void ajouter_fiche(con_texte_t *t, const sto_fiche_t *f, bool sequence)
+{
+    if (f->etat == STO_VIDE)
+    {
+        con_ajouter(t, sequence ? "jamais sauvegardée\n" : "jamais sauvegardés, valeurs par défaut au démarrage\n");
+        return;
+    }
+    if (f->etat == STO_REFUSEE)
+    {
+        con_ajouter(t, sequence ? "hors des limites, ignorée au démarrage\n" : "hors des limites, ignorés au démarrage\n");
+        return;
+    }
+    if (sequence && (f->points == 0U))
+    {
+        con_ajouter(t, "vide, ");
+    }
+    else if (sequence)
+    {
+        con_ajouter_entier(t, (int32_t)f->points);
+        con_ajouter(t, (f->points > 1U) ? " points, " : " point, ");
+    }
+    con_ajouter(t, "écriture n° ");
+    con_ajouter_entier(t, (int32_t)f->numero);
+    con_ajouter(t, "\n");
+}
+
+void con_ajouter_memoire(con_texte_t *t, const sto_fiche_t fiches[STO_NB_FICHES], uint32_t duree_max_us)
+{
+    if (fiches == NULL)
+    {
+        return;
+    }
+    con_ajouter(t, "réglages     ");
+    ajouter_fiche(t, &fiches[0], false);
+    for (uint8_t i = 1U; i < STO_NB_FICHES; i++)
+    {
+        con_ajouter(t, "séquence ");
+        con_ajouter_entier(t, (int32_t)i - 1);
+        con_ajouter(t, "   ");
+        ajouter_fiche(t, &fiches[i], true);
+    }
+    if (duree_max_us > 0U)
+    {
+        compteur(t, "écriture la plus longue ", duree_max_us, " us\n");
     }
 }
 

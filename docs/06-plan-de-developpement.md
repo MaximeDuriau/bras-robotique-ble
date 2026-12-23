@@ -68,7 +68,7 @@ Tout le logiciel est écrit pour **6 servos**, mais la liste des servos présent
 2. **Cinématique directe et inverse** en C, avec tests sur PC (aller-retour, poses inaccessibles), puis mesure de la durée sur la cible (EP-05). *Fait : [49 µs au pire](mesures/2026-12-21_EP-01-EP-05_ra4e2-sans-servos.md).*
 3. **Mouvement cartésien en ligne droite**, avec vérification préalable de tout le trajet.
 4. **Jog** depuis la console (articulaire et cartésien), avec l'homme mort. *La logique est écrite et testée sur PC (`robot/jog`), et la commande `jog` de la console l'utilise. À essayer sur le vrai bras.*
-5. **Apprentissage et rejeu** de séquences. *La logique est écrite et testée sur PC (`robot/sequence`, commande `SEQUENCE` de la liaison) ; commande `seq` de la console. Reste la sauvegarde en data flash (V4).*
+5. **Apprentissage et rejeu** de séquences. *La logique est écrite et testée sur PC (`robot/sequence`, commande `SEQUENCE` de la liaison) ; commande `seq` de la console.*
 6. **Répétabilité** : 10 retours sur un point, feutre sur papier millimétré (EP-04).
 
 **Exigences couvertes** : EF-07 à EF-10, EP-04, EP-05, EL-04.
@@ -105,7 +105,7 @@ Tout le logiciel est écrit pour **6 servos**, mais la liste des servos présent
 **Tâches**
 1. **Détection des défauts** (ES-05 à ES-07) et campagne d'injection : carton sur la trajectoire, servo débranché, seuil de température abaissé, alimentation coupée. Chaque essai est consigné dans un tableau.
 2. **Watchdogs** sur les deux cartes, et remontée de la cause du reset (ES-09). *Côté RA4E2, tout est écrit (`taches/supervision`, `app/watchdog`, `safety/cause_reset`) ; essayé sur la carte avec la commande `geler` de la console (4 tâches sur 4) ; reste à vérifier la cause « bouton reset ». Côté WB09KE, tout reste à faire.*
-3. **Data flash** (EF-14) : paramètres et séquences dans un bloc avec un numéro de version et un CRC. S'il est invalide, on charge les valeurs par défaut.
+3. **Data flash** (EF-14) : paramètres et séquences, chacun en deux copies avec un numéro de version et un CRC. Si aucune n'est valide, on charge les valeurs par défaut. *Écrit et testé sur PC (`taches/stockage`), essayé sur la carte avec le faux bras (`app/flash_donnees`) : réglages et programme retrouvés après une coupure.*
 4. **Sécurité BLE** (ESB-01, ESB-02) : choisir la méthode d'appairage (PO-4).
 5. **Basse consommation de la WB09KE** (EC-01 à EC-03).
 6. **Intégration continue (GitHub Actions)** : tests unitaires, couverture, cppcheck, et si possible compilation des deux firmwares.

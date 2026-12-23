@@ -162,7 +162,7 @@ Les articulations sont numérotées de 1 (base) à 5 (rotation du poignet) ; la 
 | 2 | Ajouter la position actuelle (5 angles + pince) comme point suivant |
 | 3 | Rejouer la séquence une fois |
 | 4 | Rejouer en boucle (jusqu'à `STOP`) |
-| 5 | Sauvegarder les séquences en data flash (V4) |
+| 5 | Sauvegarder la séquence `numero` en data flash. Vide, elle se sauvegarde aussi : elle le restera au démarrage |
 
 **`telemetrie_articulaire`** — 20 octets (une seule notification BLE avec la taille de paquet par défaut)
 
@@ -256,7 +256,7 @@ Le seuil de température est borné à 55 °C : la fiche des servos donne 60 °C
 - **Pertes de liaison et de client BLE** : signalées une seule fois par perte. Après une liaison perdue, le client est considéré comme déconnecté.
 - **`SEQUENCE`** (doc 08 § 4.5) : le point ajouté est la position mesurée en RELACHE et la consigne tenue en MAINTIEN. Le rejeu passe en MOUVEMENT avec la source LIAISON. `sequences_non_vides` de `INFO` est tenu à jour.
 - **Un seul mouvement à la fois** : un `MOVE_*`, un `HOME`, un rejeu ou l'entrée en jog accepté annule les autres, même inachevés.
-- **Provisoire** : `SAVE_PARAMS` et `SEQUENCE` sauvegarder (après vérification de l'état) rendent `ERREUR_INTERNE` tant que la data flash n'est pas écrite. Le jog et le rejeu démarrent ; il reste à les faire avancer à chaque cycle depuis la tâche commande.
+- **`SAVE_PARAMS` et `SEQUENCE` sauvegarder** : l'`ACK` part après l'écriture et sa vérification, en quelques dizaines de ms. Si l'écriture dépasse les 50 ms d'attente de l'`ACK`, la WB09KE réémet ; la réémission reçoit le même `ACK`, sans deuxième écriture. `ERREUR_INTERNE` : l'écriture a échoué, la sauvegarde précédente reste.
 
 ## 6. Codes de statut
 

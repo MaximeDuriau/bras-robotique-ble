@@ -74,6 +74,16 @@ Essayer la mesure de tension et l'arrêt d'urgence, **sans servo ni résistance*
 
 Avec les résistances ([doc 05 § 5](../../docs/05-materiel-cablage.md)), `tension` doit donner la valeur affichée par l'alimentation. Avec les vrais servos, la surveillance est toujours active.
 
+Essayer la sauvegarde (EF-14), avec le faux bras :
+
+1. `memoire` : ce qui est gardé en ce moment. La première fois, tout est « jamais sauvegardé ».
+2. `seq vider 0`, `seq ajouter 0`, puis `maintien`, `aller 30 50 -90 20 45`, et `seq ajouter 0` une fois le bras arrivé.
+3. `seq sauver 0`, puis `sauver` pour les réglages. Attendu : « ok » deux fois.
+4. Coupe l'alimentation de la carte, rebranche-la et relance le programme.
+5. `memoire` : la séquence 0 a 2 points. `maintien`, puis `seq jouer 0` : le bras refait le trajet.
+
+`seq vider 0` seul n'efface pas la sauvegarde : fais ensuite `seq sauver 0`. `memoire effacer` efface tout, et les valeurs par défaut reviennent au redémarrage suivant.
+
 Pour passer aux vrais servos plus tard : [app/choix_bras.h](app/choix_bras.h).
 
 `aide` donne toutes les commandes, `stats` les mesures ci-dessous, `demo on` relance le scénario automatique et `quitter` ferme le terminal. Une seule ligne depuis un script : `console.cmd -Commande "etat"`.
@@ -94,6 +104,7 @@ Dans la console : `demo on`, attends une minute, puis `stats`. Sinon, au débogu
 | `verrou_max_us` | Attente du verrou par `commande` : < 100 (EP-02) |
 | `liaison_verrou_max_us` | Durée où la liaison garde le verrou : < 100 |
 | `liaison_max_us` | Environ 2 500 : calcul d'une ligne droite, hors du verrou |
+| `memoire_max_us` | Sauvegarde la plus longue : < 100 000, à mesurer. 0 : aucune depuis le démarrage |
 | `watchdog_ecart_max_ms` | ≤ 60 (la carte redémarre à 167) |
 | `cause_reset` | 0 mise sous tension, 1 watchdog, 2 logiciel ou débogueur, 3 bouton reset, 255 inconnue |
 | `tours`, `collisions` | Augmentent ensemble, à un près |

@@ -172,7 +172,7 @@ Plutôt que de calculer une nouvelle trajectoire, on **ralentit le temps** de la
 ### 4.5 Séquences (EF-10)
 
 - Une séquence = jusqu'à 32 points ; un point = 5 angles + l'ouverture de la pince (12 octets).
-- 4 séquences × 32 points × 12 octets = 1 536 octets : tiennent dans la data flash de 4 Ko avec les paramètres (EF-14).
+- 4 séquences × 32 points × 12 octets = 1 536 octets : tiennent dans la data flash de 4 Ko avec les paramètres, même en double (EF-14).
 - Rejeu : mouvements articulaires successifs en durée minimale, pause de 200 ms à chaque point, la pince bouge pendant la pause.
 
 **Mise en œuvre** (`robot/sequence.c`) :

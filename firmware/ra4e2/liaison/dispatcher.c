@@ -41,10 +41,18 @@ statut_t disp_init(controleur_t *c, const disp_config_t *config)
     memcpy(c->config.repos, config->repos, sizeof c->config.repos);
     appliquer_params(c, &config->params);
     c->info = config->info;
-    c->info.sequences_non_vides = seq_non_vides(&c->sequences); /* data flash pas encore lue (V4) */
+    disp_sequences_relues(c);
     msg_derniere_init(&c->derniere);
     c->dernier_statut = STATUT_OK;
     return STATUT_OK;
+}
+
+void disp_sequences_relues(controleur_t *c)
+{
+    if (c != NULL)
+    {
+        c->info.sequences_non_vides = seq_non_vides(&c->sequences);
+    }
 }
 
 /* --- Réponses ---------------------------------------------------------------------------- */
@@ -133,9 +141,34 @@ static void un_seul_mouvement(controleur_t *c, bool garder_mvt, bool garder_lect
     }
 }
 
+static bool est_mouvement(uint8_t type)
+{
+    return (type == MSG_MOVE_JOINTS) || (type == MSG_MOVE_POSE) || (type == MSG_HOME);
+}
+
+static bool est_sauvegarde(const msg_commande_t *cmd)
+{
+    return (cmd->type == MSG_SAVE_PARAMS) ||
+           ((cmd->type == MSG_SEQUENCE) && (cmd->u.sequence.action == DISP_SEQ_SAUVER));
+}
+
+/* La préparation est-elle celle de cette commande ? */
+static bool prepare_pour(const disp_preparation_t *prep, const msg_commande_t *cmd, source_t source)
+{
+    return prep->utile && (prep->commande.type == cmd->type) && (prep->commande.seq == cmd->seq) &&
+           (prep->source == source);
+}
+
+/* Déjà acceptée ou refusée à la photo, et écrite entre-temps : il ne reste que le résultat. */
+static statut_t resultat_sauvegarde(const msg_commande_t *cmd, source_t source, const disp_preparation_t *prep)
+{
+    return prepare_pour(prep, cmd, source) ? prep->statut : STATUT_ERREUR_INTERNE;
+}
+
+/* Toutes les actions, sauf sauvegarder. */
 static statut_t sequence(controleur_t *c, const msg_sequence_t *s, source_t source, const disp_mesures_t *mes)
 {
-    if ((s->numero >= SEQ_NB_SEQUENCES) || (s->action < DISP_SEQ_VIDER) || (s->action > DISP_SEQ_SAUVER))
+    if ((s->numero >= SEQ_NB_SEQUENCES) || (s->action < DISP_SEQ_VIDER) || (s->action > DISP_SEQ_BOUCLE))
     {
         return STATUT_HORS_LIMITES;
     }
@@ -159,8 +192,7 @@ static statut_t sequence(controleur_t *c, const msg_sequence_t *s, source_t sour
                              relache ? mes->pince : c->pince);
         }
         break;
-    case DISP_SEQ_REJOUER:
-    case DISP_SEQ_BOUCLE:
+    default: /* DISP_SEQ_REJOUER, DISP_SEQ_BOUCLE */
     {
         const traj_limites_t limites = {c->config.limites.v_max_articulaire, c->config.limites.a_max_articulaire};
         st = seq_rejouer(&c->lecteur, &c->machine, &c->sequences, s->numero, s->action == DISP_SEQ_BOUCLE,
@@ -171,15 +203,8 @@ static statut_t sequence(controleur_t *c, const msg_sequence_t *s, source_t sour
         }
         break;
     }
-    default: /* DISP_SEQ_SAUVER */
-        st = me_autoriser(&c->machine, ME_CMD_SAUVER);
-        if (st == STATUT_OK)
-        {
-            st = STATUT_ERREUR_INTERNE; /* data flash pas encore écrite (V4) */
-        }
-        break;
     }
-    c->info.sequences_non_vides = seq_non_vides(&c->sequences);
+    disp_sequences_relues(c);
     return st;
 }
 
@@ -191,11 +216,6 @@ static void heartbeat(controleur_t *c, uint8_t flags)
         me_perte_source(&c->machine, SOURCE_LIAISON, DEFAUT_CLIENT_BLE_PERDU); /* ES-03 */
     }
     c->client_connecte = connecte;
-}
-
-static bool est_mouvement(uint8_t type)
-{
-    return (type == MSG_MOVE_JOINTS) || (type == MSG_MOVE_POSE) || (type == MSG_HOME);
 }
 
 /* La consigne et les limites sont-elles celles de la photo ? (géométrie, butées et repos ne changent jamais) */
@@ -212,8 +232,7 @@ static bool a_jour(const controleur_t *c, const disp_preparation_t *prep)
 static statut_t demarrer_prepare(controleur_t *c, const msg_commande_t *cmd, source_t source,
                                  const disp_preparation_t *prep)
 {
-    if (!prep->utile || (prep->commande.type != cmd->type) || (prep->commande.seq != cmd->seq) ||
-        (prep->source != source))
+    if (!prepare_pour(prep, cmd, source))
     {
         return STATUT_ERREUR_INTERNE; /* préparation d'un autre paquet */
     }
@@ -293,7 +312,7 @@ static statut_t executer(controleur_t *c, const msg_commande_t *cmd, source_t so
         st = me_acquitter(&c->machine, c->defauts.causes);
         break;
     case MSG_SEQUENCE:
-        st = sequence(c, &cmd->u.sequence, source, mes);
+        st = est_sauvegarde(cmd) ? resultat_sauvegarde(cmd, source, prep) : sequence(c, &cmd->u.sequence, source, mes);
         break;
     case MSG_SET_PARAMS:
         st = msg_params_valides(&cmd->u.params);
@@ -303,11 +322,7 @@ static statut_t executer(controleur_t *c, const msg_commande_t *cmd, source_t so
         }
         break;
     case MSG_SAVE_PARAMS:
-        st = me_autoriser(&c->machine, ME_CMD_SAUVER);
-        if (st == STATUT_OK)
-        {
-            st = STATUT_ERREUR_INTERNE; /* data flash pas encore écrite (V4) */
-        }
+        st = resultat_sauvegarde(cmd, source, prep);
         break;
     default: /* GET_PARAMS, GET_INFO : toujours acceptées, la réponse suit l'ACK */
         st = STATUT_OK;
@@ -325,6 +340,7 @@ void disp_photographier(const controleur_t *c, const paquet_t *recu, disp_prepar
         return;
     }
     prep->utile = false;
+    prep->a_ecrire = false;
     if ((c == NULL) || (recu == NULL))
     {
         return;
@@ -338,6 +354,32 @@ void disp_photographier(const controleur_t *c, const paquet_t *recu, disp_prepar
     disp_preparer(c, &cmd, SOURCE_LIAISON, prep);
 }
 
+/* Copie ce qu'il faut écrire, si la sauvegarde est permise. */
+static void preparer_sauvegarde(const controleur_t *c, const msg_commande_t *cmd, disp_preparation_t *prep)
+{
+    const bool params = (cmd->type == MSG_SAVE_PARAMS);
+    if (!params && (cmd->u.sequence.numero >= SEQ_NB_SEQUENCES))
+    {
+        prep->statut = STATUT_HORS_LIMITES;
+        return;
+    }
+    prep->statut = me_autoriser(&c->machine, ME_CMD_SAUVER);
+    if (prep->statut != STATUT_OK)
+    {
+        return;
+    }
+    prep->a_ecrire = true;
+    prep->statut = STATUT_ERREUR_INTERNE; /* tant que personne n'a écrit */
+    if (params)
+    {
+        prep->params = c->params;
+    }
+    else
+    {
+        prep->sequence = c->sequences.sequences[cmd->u.sequence.numero];
+    }
+}
+
 void disp_preparer(const controleur_t *c, const msg_commande_t *cmd, source_t source, disp_preparation_t *prep)
 {
     if (prep == NULL)
@@ -345,12 +387,19 @@ void disp_preparer(const controleur_t *c, const msg_commande_t *cmd, source_t so
         return;
     }
     prep->utile = false;
-    if ((c == NULL) || (cmd == NULL) || !est_mouvement(cmd->type))
+    prep->a_ecrire = false;
+    if ((c == NULL) || (cmd == NULL) || !(est_mouvement(cmd->type) || est_sauvegarde(cmd)))
     {
         return;
     }
     prep->commande = *cmd;
     prep->source = source;
+    if (est_sauvegarde(cmd))
+    {
+        preparer_sauvegarde(c, cmd, prep);
+        prep->utile = true;
+        return;
+    }
     prep->machine = c->machine;
     prep->config = c->config;
     memcpy(prep->consigne, c->consigne, sizeof prep->consigne);
@@ -359,7 +408,7 @@ void disp_preparer(const controleur_t *c, const msg_commande_t *cmd, source_t so
 
 void disp_calculer(disp_preparation_t *prep)
 {
-    if ((prep == NULL) || !prep->utile)
+    if ((prep == NULL) || !prep->utile || !est_mouvement(prep->commande.type))
     {
         return;
     }
