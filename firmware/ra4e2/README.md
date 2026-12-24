@@ -116,6 +116,6 @@ Une pause au débogueur fausse `periode_max_us` et `verrou_max_us` ensuite : rel
 
 - `app/` : tâches FreeRTOS, port série, watchdog. `src/` : point d'entrée appelé par FSP.
 - `demo/`, `taches/`, `liaison/`, `robot/`, `safety/`, `servo/` et `../common/` : C pur, testé sur PC.
-- `ra/`, `ra_gen/`, `ra_cfg/`, `script/` : générés par FSP depuis `configuration.xml`. Ne pas les modifier à la main.
+- `ra/`, `ra_gen/`, `ra_cfg/`, `script/` : générés par FSP depuis `configuration.xml`. Ne pas les modifier à la main. `script/genere/` : copie de 3 fichiers que e² studio fabrique dans `Debug/`, pour [compiler sans lui](../README.md#compiler-sans-les-ide). Si l'un change, la compilation sans IDE le dit : refaire la copie.
 
 Un nouveau dossier de sources doit être ajouté au projet : clic droit → Properties → C/C++ General → Paths and Symbols, onglets **Includes** et **Source Location**.

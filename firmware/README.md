@@ -14,6 +14,18 @@
 - Crée chaque projet **directement** dans `ra4e2/` ou `wb09ke/` : à la création, décoche « Use default location » et choisis le dossier.
 - Ajoute `common/` aux deux projets comme **dossier lié** (*linked folder*), plus un chemin d'include, avec un **chemin relatif** (`PROJECT_LOC/..`). On évite ainsi toute copie, et le projet compile sur n'importe quel PC.
 
+## Compiler sans les IDE
+
+GitHub compile les deux firmwares à chaque push, avec [`CMakeLists.txt`](CMakeLists.txt). Sur PC, depuis la racine du dépôt :
+
+```
+cmake -S firmware -B build/firmware -G "MinGW Makefiles" -DARM_GCC_BIN="C:/Program Files/Arm GNU Toolchain arm-none-eabi/15.3 rel1/bin"
+cmake --build build/firmware -j4
+```
+
+- C'est une vérification : pour programmer les cartes, garder e² studio et STM32CubeIDE.
+- Un nouveau fichier `.c` dans un dossier existant est pris tout seul. Un nouveau dossier ou une option changée dans un IDE est à reporter dans `CMakeLists.txt`.
+
 ## Règles de code (rappel de la doc 02 § 3 et de EL-06)
 
 - C11, types à taille fixe (`uint8_t`, `int16_t`…).

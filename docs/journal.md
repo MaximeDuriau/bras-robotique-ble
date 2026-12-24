@@ -181,4 +181,10 @@ Une entrée par séance : ce qui a été fait, les problèmes rencontrés et leu
   - Corrigé en 0.6.1. **Deuxième essai le 24/12/2026 : réussi.** B3 enfoncé 10 s bloque la carte, elle redémarre seule et affiche « watchdog, le programme était bloqué ». Le bouton reset est reconnu aussi. La liaison revient, l'interface se reconnecte et un mouvement est accepté. Avant le blocage, 107 s de marche sans redémarrage intempestif (2 670 trames, aucune perdue).
   - Après ce redémarrage, une « Commande refusée » est normale : B3 encore enfoncé demande un `STOP` avant que la liaison soit rétablie.
   - Pas vu dans cet essai : la cause « mise sous tension », et un blocage pendant un mouvement (le bras était arrêté).
+- **Compilation des deux firmwares sans les IDE** (EL-05) : `firmware/CMakeLists.txt`, lancé par GitHub à chaque push. Avant, une erreur dans le code propre aux cartes passait inaperçue.
+  - Mêmes options que les IDE. Avec le même compilateur, toutes les fonctions et variables ont la même taille que dans les programmes des IDE (586 pour la RA4E2, 2 806 pour la WB09KE).
+  - GitHub utilise le GCC 14.3 d'Arm pour les deux cartes. e² studio utilise la 15.3, pas trouvée pour Linux sur le site d'Arm : une erreur propre à la 15.3 ne serait vue que sur le PC.
+  - e² studio fabrique 3 fichiers dans `Debug/`, hors du dépôt : copiés dans `ra4e2/script/genere/`. Si l'original change, la compilation sur PC refuse de continuer tant que la copie n'est pas refaite.
+  - 6 erreurs ajoutées exprès (syntaxe, avertissement, mémoire dépassée, fonction absente), toutes détectées.
+  - Pas encore essayé sous Linux.
 - **Suite** : commander le reste de l'étape 1 (2 × STS3215M 1:345 7,4 V, carte d'adaptation, arrêt d'urgence, analyseur logique).
