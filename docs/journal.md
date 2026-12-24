@@ -169,4 +169,16 @@ Une entrée par séance : ce qui a été fait, les problèmes rencontrés et leu
   - **Essai sur la carte le 24/12/2026 : réussi.** Processeur éveillé 17 % du temps sans client et 18,5 % avec un client, bras en mouvement compris. Aucune trame perdue, aucune erreur, aucune notification sautée. `STOP` et reconnexion corrects.
   - Vu pendant l'essai : 7 `MOVE_JOINTS` refusés (`HORS_LIMITES`). Les butées de l'interface étaient plus larges que celles de la RA4E2. Interface alignée.
   - Reste à faire : mesurer le courant (EC-03).
+- **Watchdog de la WB09KE** (ES-09), version 0.6.0 : si la boucle principale se bloque, la carte redémarre au bout d'une seconde environ.
+  - Pas plus court : l'effacement d'une page de la mémoire flash arrête le programme un moment, et le bras n'attend pas ce délai. Sans signe de vie, la RA4E2 l'arrête en 300 ms (ES-02).
+  - Il n'est rafraîchi que si l'horloge de 1 ms avance : arrêtée, la boucle tournerait sans plus aucun délai.
+  - La cause du dernier redémarrage s'affiche sur le port série et dans l'interface (12e octet de « Informations »).
+  - Essai : B3 enfoncé 10 s bloque le programme exprès. L'appui envoie d'abord `STOP`.
+  - 4 tests de plus, 10 bugs injectés, tous détectés. Compilé sans avertissement.
+  - **Premier essai sur la carte le 24/12/2026 : échec.** « Watchdog : il ne démarre pas », B3 enfoncé 10 s bloque la carte sans la redémarrer, et la cause affichée est « inconnue ». Deux erreurs, dans la partie que les tests sur PC ne couvrent pas :
+    - il faut attendre 2 périodes de l'horloge lente entre l'alimentation du watchdog et son réglage (RM0505, `RCC_APB0ENR.WDGEN`) ;
+    - `RCC_CSR` est effacé par le programme de démarrage de la puce, qui le recopie en mémoire vive : lire `RAM_VR.ResetReason` (RM0505 § 6.6.15).
+  - Corrigé en 0.6.1. **Deuxième essai le 24/12/2026 : réussi.** B3 enfoncé 10 s bloque la carte, elle redémarre seule et affiche « watchdog, le programme était bloqué ». Le bouton reset est reconnu aussi. La liaison revient, l'interface se reconnecte et un mouvement est accepté. Avant le blocage, 107 s de marche sans redémarrage intempestif (2 670 trames, aucune perdue).
+  - Après ce redémarrage, une « Commande refusée » est normale : B3 encore enfoncé demande un `STOP` avant que la liaison soit rétablie.
+  - Pas vu dans cet essai : la cause « mise sous tension », et un blocage pendant un mouvement (le bras était arrêté).
 - **Suite** : commander le reste de l'étape 1 (2 × STS3215M 1:345 7,4 V, carte d'adaptation, arrêt d'urgence, analyseur logique).

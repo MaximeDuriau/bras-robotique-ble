@@ -15,9 +15,11 @@
 #include "passerelle.h"
 #include "pc.h"
 #include "pile_ble.h"
+#include "redemarrage.h"
 #include "serie.h"
 #include "service.h"
 #include "sommeil.h"
+#include "watchdog.h"
 
 #define AFFICHAGE_MS  1000U
 #define CLIGNOTE_MS   500U
@@ -45,6 +47,7 @@ static service_t service;
 static bool ble_pret;
 static bouton_t boutons[] = {{B1, false, false, 0U}, {B3, false, false, 0U}}; /* agissent dès l'appui */
 static appui_t appui_b2;
+static appui_t appui_b3;
 
 /* @return true une fois par appui, quand le contact est stable. */
 static bool vient_d_etre_appuye(bouton_t *b, uint32_t maintenant)
@@ -116,6 +119,20 @@ static void gerer_b2(uint32_t maintenant)
     else
     {
         /* bouton au repos, ou appui en cours */
+    }
+}
+
+/* Essai du watchdog (ES-09) : B3 pendant 10 s bloque la boucle exprès. L'appui a déjà envoyé STOP. */
+static void gerer_gel(uint32_t maintenant)
+{
+    if (apu_cycle(&appui_b3, BSP_PB_GetState(B3) != 0, maintenant) != APU_TRES_LONG)
+    {
+        return;
+    }
+    pc_ecrire("Essai du watchdog : programme bloqué, la carte doit redémarrer dans 1 s\r\n");
+    for (;;)
+    {
+        pc_envoyer(); /* que le texte parte ; rien d'autre ne tourne */
     }
 }
 
@@ -224,6 +241,10 @@ void app_demarrer(void)
     srv_init(&service, &passerelle);
     (void)HAL_UARTEx_EnableFifoMode(&hcom_uart[COM1]);
     pc_ecrire("\r\nPasserelle WB09KE. B1 : couple, B2 : pince (2 s : appairage), B3 : STOP\r\n");
+    service.cause_reset = watchdog_cause();
+    pc_ecrire("Dernier redémarrage : ");
+    pc_ecrire(red_nom(service.cause_reset));
+    pc_ecrire(watchdog_demarrer() ? "\r\n" : "\r\nWatchdog : il ne démarre pas\r\n");
     if (!liaison_uart_ouvrir(&serie))
     {
         Error_Handler();
@@ -261,6 +282,7 @@ void app_cycle(void)
         }
     }
     gerer_b2(maintenant);
+    gerer_gel(maintenant);
     while (pas_prochain(&passerelle, maintenant, &paquet))
     {
         (void)ser_emettre(&serie, &paquet);
@@ -268,6 +290,7 @@ void app_cycle(void)
     liaison_uart_envoyer();
     afficher(maintenant);
     pc_envoyer();
+    watchdog_rafraichir();
     /* Réveil au plus tard 1 ms après : assez court pour les délais et les octets restants. */
     sommeil_dormir(peut_dormir);
 }

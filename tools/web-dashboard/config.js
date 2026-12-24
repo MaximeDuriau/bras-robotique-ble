@@ -63,7 +63,7 @@ export const NOMS_STATUTS = [
 
 export const NOMS_PASSERELLE = ['OK', 'Contrôleur injoignable', 'Contrôleur redémarré', 'Commande non acquittée'];
 export const NOMS_SOURCES = ['Aucune', 'Console', 'Liaison BLE'];
-export const NOMS_CAUSES_RESET = { 0: 'mise sous tension', 1: 'watchdog', 2: 'logiciel', 3: 'broche reset', 255: 'inconnue' };
+export const NOMS_CAUSES_RESET = { 0: 'mise sous tension', 1: 'watchdog', 2: 'logiciel', 3: 'broche reset', 4: 'plantage du processeur', 255: 'inconnue' };
 
 // Valeurs de la caractéristique « Commande système » (doc 04 § 2).
 export const COMMANDE = { ACQUITTER: 1, SAUVEGARDER: 2, STOP: 3, HOME: 4, PRESENCE: 5 };

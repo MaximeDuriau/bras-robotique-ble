@@ -216,7 +216,7 @@ Le seuil de température est borné à 55 °C : la fiche des servos donne 60 °C
 | 0 | `u8` | `version_majeure` | Firmware RA4E2 |
 | 1 | `u8` | `version_mineure` | |
 | 2 | `u8` | `version_correctif` | |
-| 3 | `u8` | `cause_reset` | 0 = mise sous tension, 1 = watchdog, 2 = logiciel, 3 = broche reset, 255 = inconnue |
+| 3 | `u8` | `cause_reset` | 0 = mise sous tension, 1 = watchdog, 2 = logiciel, 3 = broche reset, 255 = inconnue (4 = plantage du processeur, WB09KE seulement, [doc 04 § 2](04-service-ble.md)) |
 | 4 | `u8` | `servos_detectes` | Bits 0 à 5 |
 | 5 | `u8` | `sequences_non_vides` | Bits 0 à 3 |
 | 6 | `u16` | `tension_servos` | mV, mesurée au démarrage |

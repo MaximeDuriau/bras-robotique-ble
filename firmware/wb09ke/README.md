@@ -32,7 +32,8 @@ Ne relie **ni 5 V ni 3,3 V**. D0 et D1 de la Nucleo ne sont pas reliées au micr
 | B2, appui court | Ouvre ou ferme la pince, au relâchement |
 | B2, 2 s | Autorise un nouvel appareil Bluetooth pendant 30 s |
 | B2, 10 s | Oublie tous les appareils autorisés |
-| B3 | `STOP` |
+| B3 | `STOP`, dès l'appui |
+| B3, 10 s | Bloque le programme exprès, pour essayer le watchdog : la carte redémarre environ 1 s après |
 
 Pendant `demo on`, la RA4E2 ignore ces commandes : « aucune réponse » est normal.
 
@@ -48,6 +49,10 @@ Seul un appareil autorisé peut commander le bras. La première fois :
 Les fois suivantes, l'étape 3 suffit, même après une coupure de courant. « N'est plus autorisé ici » : supprime `ArmCtrl` des réglages Bluetooth de l'appareil et recommence.
 
 Avec un téléphone : l'application nRF Connect, et les valeurs de la [doc 04 § 6](../../docs/04-service-ble.md#6-tests-avec-nrf-connect-ou-st-ble-toolbox). Un seul client à la fois : connecté, `ArmCtrl` disparaît des recherches.
+
+## Watchdog
+
+Si le programme se bloque, la carte redémarre toute seule. La ligne « Dernier redémarrage » donne la cause au démarrage. ⚠ Avec **Debug**, une pause sur un point d'arrêt peut aussi faire redémarrer la carte : utilise **Run**.
 
 ## Mesurer la consommation
 
@@ -65,8 +70,8 @@ Compare les situations avec les mêmes LED allumées : leur courant peut passer 
 
 ## Contenu
 
-- `passerelle/` : logique de la liaison, service Bluetooth, appairage et textes. C pur, testé sur PC.
-- `app/` : boucle principale, boutons, LED, port série, mise en sommeil.
+- `passerelle/` : logique de la liaison, service Bluetooth, appairage, cause du redémarrage et textes. C pur, testé sur PC.
+- `app/` : boucle principale, boutons, LED, port série, mise en sommeil, watchdog.
 - `ble/` : radio et pile Bluetooth, table du service, connexion.
 - `st/` : pile Bluetooth de ST, **sous la licence de ST, pas sous licence MIT** (voir `st/README.md`).
 - `common/` : dossier lié vers `firmware/common`.

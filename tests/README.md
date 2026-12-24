@@ -89,6 +89,7 @@ Tests unitaires **sur PC** du code indépendant du matériel (`firmware/common/`
   - `passerelle` (24 tests, `firmware/wb09ke/passerelle`) : heartbeat, `ACK`, réémission, abandon, file, `STOP` prioritaire, liaison perdue, redémarrages, textes pour le PC. 42 bugs injectés, tous détectés.
   - `appairage` et `appui` (22 tests, même dossier) : fenêtre de 30 s, code tiré au hasard, échec et nouvel essai, client non autorisé déconnecté, durée des appuis sur B2. 34 bugs injectés, tous détectés après le renfort d'un test ;
   - `activite` (6 tests, même dossier) : part du temps où le processeur est éveillé ;
+  - `redemarrage` (4 tests, même dossier) : cause du dernier redémarrage, d'après le registre de la puce ;
   - `service` (14 tests, même dossier) : service Bluetooth sans la pile. Octets de la doc 04 § 6, toutes les longueurs, codes d'erreur, lectures, notifications, départ du client. 26 bugs injectés, 25 détectés ; le dernier ne change pas le résultat.
   - `deux_cartes` (7 tests) : les vrais programmes des deux cartes, reliés par une fausse ligne qui abîme 1 octet sur 100. Vérifie que chaque commande acquittée est exécutée une seule fois, et que `STOP` arrête le bras même si la WB09KE vient de redémarrer. Le client peut partir à tout moment d'un mouvement : le bras s'arrête et ne repart pas.
   - `telemetrie` (12 tests, [doc 03 § 5.2 et § 5.3](../docs/03-protocole-uart.md#53-structures)) :

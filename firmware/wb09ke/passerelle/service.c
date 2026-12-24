@@ -6,12 +6,15 @@
 
 #include <string.h>
 
+#include "redemarrage.h"
+
 void srv_init(service_t *s, passerelle_t *passerelle)
 {
     if (s != NULL)
     {
         (void)memset(s, 0, sizeof *s);
         s->passerelle = passerelle;
+        s->cause_reset = RED_INCONNUE;
     }
 }
 
@@ -244,7 +247,8 @@ srv_code_t srv_lire(const service_t *s, srv_carac_t carac, uint8_t *octets, size
         octets[*n] = SRV_VERSION_MAJEURE;
         octets[*n + 1U] = SRV_VERSION_MINEURE;
         octets[*n + 2U] = SRV_VERSION_CORRECTIF;
-        *n += 3U;
+        octets[*n + 3U] = s->cause_reset;
+        *n += 4U;
         return SRV_OK;
     default:
         return SRV_LECTURE_INTERDITE;

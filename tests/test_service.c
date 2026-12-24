@@ -250,10 +250,13 @@ static void test_lectures(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(((const uint8_t[]){0x58, 0x02, 0xC8, 0, 0x50, 0, 0x64, 0, 80, 55, 50, 0}), v, 12U);
 
     TEST_ASSERT_EQUAL_HEX8(SRV_OK, srv_lire(&s, SRV_INFORMATIONS, v, &n));
-    TEST_ASSERT_EQUAL_UINT(11U, n);
+    TEST_ASSERT_EQUAL_UINT(12U, n);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(((const uint8_t[]){1, 2, 3, 4, 6, 7, 0x4C, 0x1D, SRV_VERSION_MAJEURE,
-                                                    SRV_VERSION_MINEURE, SRV_VERSION_CORRECTIF}),
-                                 v, 11U);
+                                                    SRV_VERSION_MINEURE, SRV_VERSION_CORRECTIF, 255}),
+                                 v, 12U);
+    s.cause_reset = 1U;
+    TEST_ASSERT_EQUAL_HEX8(SRV_OK, srv_lire(&s, SRV_INFORMATIONS, v, &n));
+    TEST_ASSERT_EQUAL_UINT8(1U, v[11]);
 
     TEST_ASSERT_EQUAL_HEX8(SRV_OK, srv_lire(&s, SRV_STATUT, v, &n));
     TEST_ASSERT_EQUAL_UINT(1U, n);

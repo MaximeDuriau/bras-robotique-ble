@@ -212,15 +212,16 @@ export function decoderTelemetriePose(donnees) {
   };
 }
 
-/** Caractéristique « Informations » : info (8 octets) + version de la WB09KE (3 octets). */
+/** Caractéristique « Informations » : info (8 octets) + version de la WB09KE (3 octets) + cause de son dernier démarrage (depuis 0.6.0). */
 export function encoderInfo(i) {
-  const [octets, dv] = nouveau(11);
+  const [octets, dv] = nouveau(12);
   i.versionRa.forEach((v, k) => dv.setUint8(k, u8(v, 'version RA4E2')));
   dv.setUint8(3, u8(i.causeReset, 'cause_reset'));
   dv.setUint8(4, u8(i.servosDetectes, 'servos_detectes'));
   dv.setUint8(5, u8(i.sequencesNonVides, 'sequences_non_vides'));
   dv.setUint16(6, u16(i.tensionServosMv, 'tension_servos'), LE);
   i.versionWb.forEach((v, k) => dv.setUint8(8 + k, u8(v, 'version WB09KE')));
+  dv.setUint8(11, u8(i.causeResetWb, 'cause_reset WB09KE'));
   return octets;
 }
 export function decoderInfo(donnees) {
@@ -233,5 +234,6 @@ export function decoderInfo(donnees) {
     sequencesNonVides: dv.getUint8(5),
     tensionServosMv: dv.getUint16(6, LE),
     versionWb: dv.byteLength >= 11 ? [dv.getUint8(8), dv.getUint8(9), dv.getUint8(10)] : null,
+    causeResetWb: dv.byteLength >= 12 ? dv.getUint8(11) : null,
   };
 }

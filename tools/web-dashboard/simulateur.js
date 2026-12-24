@@ -81,7 +81,8 @@ export class SimulateurBras {
           servosDetectes: 0x3f,
           sequencesNonVides: this.sequences.reduce((bits, s, i) => (s.length ? bits | (1 << i) : bits), 0),
           tensionServosMv: 7400,
-          versionWb: [0, 5, 0],
+          versionWb: [0, 6, 1],
+          causeResetWb: 0,
         }));
       case 'parametres':
         return P.vue(P.encoderParams(this.params));

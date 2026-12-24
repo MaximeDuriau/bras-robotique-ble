@@ -2,6 +2,7 @@
 
 | Version | Date | Statut |
 |---|---|---|
+| 0.6 | 24/12/2026 | « Informations » : cause du dernier redémarrage de la WB09KE |
 | 0.5 | 23/12/2026 | Appairage par code affiché, écritures réservées aux appareils autorisés |
 | 0.4 | 23/12/2026 | Signal de présence du client (commande système 5) |
 | 0.3 | 22/12/2026 | Service écrit : codes d'erreur, comportement à la déconnexion |
@@ -65,7 +66,7 @@ Base : b485xxxx-9364-481c-8e1a-136089e05923
 | Télémétrie pose | `b485000a-…` | Notify | 20 octets, structure `telemetrie_pose` | `TELEMETRY_POSE` |
 | Paramètres | `b485000b-…` | Read, Write | 12 octets, structure `params` | `SET_PARAMS` / `PARAMS` |
 | Statut passerelle | `b485000c-…` | Read, Notify | `u8` (voir § 3) | — (géré par la WB09KE) |
-| Informations | `b485000d-…` | Read | 11 octets : structure `info` (8) + version WB09KE (3) | `INFO` |
+| Informations | `b485000d-…` | Read | 12 octets : structure `info` (8) + version WB09KE (3) + cause de son dernier redémarrage (1, depuis 0.6.0, codes de `cause_reset`) | `INFO` |
 
 Les structures et les conventions (little-endian) sont celles de la [doc 03](03-protocole-uart.md#53-structures).
 

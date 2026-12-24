@@ -208,7 +208,8 @@ async function lireInfos() {
     const lignes = [
       ['RA4E2', `version ${i.versionRa.join('.')}`],
       ['WB09KE', i.versionWb ? `version ${i.versionWb.join('.')}` : 'version inconnue'],
-      ['Dernier démarrage', NOMS_CAUSES_RESET[i.causeReset] ?? `code ${i.causeReset}`],
+      ['Démarrage RA4E2', NOMS_CAUSES_RESET[i.causeReset] ?? `code ${i.causeReset}`],
+      ...(i.causeResetWb === null ? [] : [['Démarrage WB09KE', NOMS_CAUSES_RESET[i.causeResetWb] ?? `code ${i.causeResetWb}`]]),
       ['Servos détectés', `${presents} sur 6`],
       ['Tension au démarrage', `${nombre(i.tensionServosMv / 1000, 1)} V`],
     ];

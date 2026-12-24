@@ -248,7 +248,7 @@ Mise en œuvre : `safety/defauts.c`. La détection renvoie les causes **présent
 | `bridge` | Écriture GATT → commande UART ; trame UART → notification ou valeur mémorisée |
 | `link_uart` | Trames COBS + CRC, ACK et réémission, file de 4 commandes, heartbeat |
 | `app/sommeil` | Arrêt du processeur entre deux événements (EC-02), part du temps éveillée |
-| `wdt` | Watchdog (V4) |
+| `app/watchdog` | Watchdog d'environ 1 s, rafraîchi à chaque tour de boucle, et cause du dernier redémarrage (ES-09) |
 
 **Basse consommation** : mode « Sleep », où seul le processeur s'arrête. La radio, les ports série et l'horloge de 1 ms continuent, donc un réveil au moins toutes les 1 ms. Le mode DEEPSTOP consommerait bien moins, mais il coupe le port série : la RA4E2 envoie sa télémétrie sans arrêt et arrête le bras après 300 ms sans signe de vie (ES-02). À revoir seulement si la WB09KE passe sur batterie.
 
