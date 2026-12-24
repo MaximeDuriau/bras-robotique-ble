@@ -187,4 +187,5 @@ Une entrée par séance : ce qui a été fait, les problèmes rencontrés et leu
   - e² studio fabrique 3 fichiers dans `Debug/`, hors du dépôt : copiés dans `ra4e2/script/genere/`. Si l'original change, la compilation sur PC refuse de continuer tant que la copie n'est pas refaite.
   - 6 erreurs ajoutées exprès (syntaxe, avertissement, mémoire dépassée, fonction absente), toutes détectées.
   - Pas encore essayé sous Linux.
+- **Tests unitaires refusés par GitHub** : une conversion dans `activite.c` (part de temps éveillé de la WB09KE) donnait un avertissement, seulement avec les sanitizers. Le calcul était juste ; la ligne est réécrite sans changer le résultat. La commande pour le voir sur PC est dans `tests/README.md`.
 - **Suite** : commander le reste de l'étape 1 (2 × STS3215M 1:345 7,4 V, carte d'adaptation, arrêt d'urgence, analyseur logique).

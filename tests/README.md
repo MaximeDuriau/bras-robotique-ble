@@ -108,3 +108,10 @@ Tests unitaires **sur PC** du code indépendant du matériel (`firmware/common/`
   - **Tests unitaires** sous Linux, avec les sanitizers : un accès mémoire faux ou un comportement indéfini du C fait échouer le test ;
   - **Couverture**, avec le tableau par fichier dans le résumé de la tâche ;
   - **Analyse statique** : cppcheck sur le code sans matériel, et syntaxe de l'interface web.
+- **Avant un push**, depuis la racine : les sanitizers font aussi apparaître des avertissements que la compilation normale ne donne pas. Sous Windows, cette variante les montre et lance les tests :
+
+  ```
+  cmake -S tests -B build/tests-ub -G "MinGW Makefiles" -DCMAKE_C_COMPILER=gcc -DCMAKE_C_FLAGS="-fsanitize=undefined -fsanitize-undefined-trap-on-error"
+  cmake --build build/tests-ub -j4
+  ctest --test-dir build/tests-ub -j4 --output-on-failure
+  ```

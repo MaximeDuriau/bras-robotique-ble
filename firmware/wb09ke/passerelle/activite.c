@@ -39,7 +39,11 @@ uint16_t act_eveille(activite_t *a, uint32_t maintenant_ms, uint32_t cycles_par_
     const uint64_t total = (uint64_t)(maintenant_ms - a->t_debut) * cycles_par_ms;
     /* L'horloge en ms est arrondie : le sommeil peut dépasser un peu le total. */
     const uint64_t dormi = (a->dormi < total) ? a->dormi : total;
-    const uint16_t part = (total == 0U) ? TOUT : (uint16_t)(((total - dormi) * TOUT) / total);
+    uint16_t part = TOUT;
+    if (total > 0U)
+    {
+        part = (uint16_t)(((total - dormi) * TOUT) / total);
+    }
     act_init(a, maintenant_ms);
     return part;
 }
