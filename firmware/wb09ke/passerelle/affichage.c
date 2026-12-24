@@ -81,3 +81,27 @@ void aff_resultat(char *dst, size_t taille, const pas_resultat_t *r)
     }
     (void)snprintf(dst, taille, "%s : %s\r\n", nom(COMMANDES, NB(COMMANDES), (size_t)r->type - MSG_SET_MODE), issue);
 }
+
+void aff_appairage(char *dst, size_t taille, apr_nouvelle_t nouvelle, uint32_t code)
+{
+    static const char *const TEXTES[] = {
+        [APR_OUVERTE] = "ouvert pendant 30 s. Connecte le nouvel appareil",
+        [APR_EXPIREE] = "fermé, aucun nouvel appareil",
+        [APR_REFUSEE] = "refusé. Garde B2 enfoncé 2 s pour autoriser un nouvel appareil",
+        [APR_REUSSIE] = "réussi, cet appareil est autorisé",
+        [APR_ECHOUEE] = "échoué (mauvais code ou abandon)",
+        [APR_CLE_PERDUE] = "cet appareil n'est plus autorisé ici. Supprime ArmCtrl de ses réglages Bluetooth, puis recommence",
+        [APR_EXPULSE] = "client non autorisé, déconnecté"};
+    if ((dst == NULL) || (taille == 0U))
+    {
+        return;
+    }
+    if (nouvelle == APR_CODE)
+    {
+        (void)snprintf(dst, taille, "\r\n    CODE À TAPER : %03lu %03lu\r\n\r\n", (unsigned long)(code / 1000U),
+                       (unsigned long)(code % 1000U));
+        return;
+    }
+    const char *texte = ((size_t)nouvelle < NB(TEXTES)) ? TEXTES[nouvelle] : NULL;
+    (void)snprintf(dst, taille, "Appairage : %s\r\n", (texte != NULL) ? texte : "?");
+}

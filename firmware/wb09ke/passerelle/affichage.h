@@ -7,6 +7,7 @@
 
 #include <stddef.h>
 
+#include "appairage.h"
 #include "passerelle.h"
 #include "serie.h"
 
@@ -22,6 +23,9 @@ void aff_etat(char *dst, size_t taille, const passerelle_t *p, const serie_t *s)
 
 /** @brief Résultat d'une commande, par exemple « SET_MODE : ok ». */
 void aff_resultat(char *dst, size_t taille, const pas_resultat_t *r);
+
+/** @brief Nouvelle de l'appairage. @param code Affiché seulement pour APR_CODE. */
+void aff_appairage(char *dst, size_t taille, apr_nouvelle_t nouvelle, uint32_t code);
 
 #ifdef __cplusplus
 }

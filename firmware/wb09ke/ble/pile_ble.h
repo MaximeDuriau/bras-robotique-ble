@@ -3,7 +3,7 @@
  * @brief Service « Robot Arm » sur la pile Bluetooth de ST (doc 04).
  *
  * Tout se passe dans la boucle principale : la pile appelle nos fonctions depuis
- * pile_ble_cycle(), jamais depuis une interruption. Pas de sécurité pour l'instant (doc 04 § 5).
+ * pile_ble_cycle(), jamais depuis une interruption. Seul un appareil appairé peut écrire (doc 04 § 5).
  */
 #ifndef PILE_BLE_H
 #define PILE_BLE_H
@@ -11,6 +11,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "appairage.h"
 #include "service.h"
 
 #define PILE_BLE_NOM "ArmCtrl"
@@ -34,5 +35,14 @@ bool pile_ble_demarrer(service_t *service);
 void pile_ble_cycle(uint32_t maintenant_ms);
 
 const ble_etat_t *pile_ble_etat(void);
+
+/** @brief Autorise un nouvel appareil à s'appairer pendant APR_FENETRE_MS. */
+void pile_ble_ouvrir_appairage(void);
+
+/** @brief Efface tous les appareils autorisés et déconnecte le client. @return false si la pile refuse. */
+bool pile_ble_oublier(void);
+
+/** @brief Pour l'affichage : fenêtre, code et nouvelles. */
+appairage_t *pile_ble_appairage(void);
 
 #endif /* PILE_BLE_H */

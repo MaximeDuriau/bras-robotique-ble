@@ -77,7 +77,7 @@ flowchart LR
 | `LINK_TX` | LPUART1 TX | Sortie | PB6 = D15 (CN6, trou marqué 10) | Vers `LINK_RX` (D0) de la RA4E2 |
 | `LINK_RX` | LPUART1 RX | Entrée | PB7 = D14 (CN6, trou marqué 9) | Depuis `LINK_TX` (D1) de la RA4E2. Tirage interne activé |
 | Affichage PC | USART1 | — | PA1 et PB0 | Port série USB du ST-LINK, 115 200 bauds |
-| Bouton d'appairage | Bouton utilisateur de la Nucleo | Entrée | Selon la carte | ESB-02 |
+| Bouton d'appairage | Bouton B2 de la Nucleo | Entrée | Déjà sur la carte | ESB-02 : appui de 2 s |
 | LED d'état | LED utilisateur | Sortie | Selon la carte | Advertising / connecté |
 
 Sur la Nucleo, **D0 et D1 ne sont pas reliées** au microcontrôleur d'origine (ponts SB29 et SB31 ouverts, UM3345 tableau 8). D14 et D15 le sont. GND : CN6, trou marqué 7.

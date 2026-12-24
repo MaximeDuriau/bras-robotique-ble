@@ -12,6 +12,7 @@
 #include "compiler.h"
 #include "gap_profile.h"
 #include "gatt_profile.h"
+#include "hw_rng.h"
 #include "main.h"
 #include "nvm_db.h"
 #include "pka_manager.h"
@@ -29,6 +30,8 @@
 
 #define SANS_CONNEXION 0xFFFFU
 
+#define CLE_ABSENTE_ICI 0x03U /* aci_gap_pairing_complete_event : LTK missing on local device */
+
 enum
 {
     ETAPE_MODULES = 1,
@@ -38,7 +41,8 @@ enum
     ETAPE_GAP,
     ETAPE_NOM,
     ETAPE_SERVICE,
-    ETAPE_ADVERTISING
+    ETAPE_ADVERTISING,
+    ETAPE_SECURITE
 };
 
 /* --- Table du service (doc 04 § 2) ----------------------------------------------------------- */
@@ -74,11 +78,13 @@ enum
         {BLE_GATT_SRV_CCCD_DEF_STR_FIELDS(id, CFG_BLE_NUM_RADIO_TASKS, BLE_GATT_SRV_CCCD_PERM_DEFAULT)}, \
         DESCR_NOM(id)}
 
-/* Sans tampon : la pile nous demande chaque valeur et nous confie chaque écriture. */
+/* Écrire exige un appareil appairé avec le code, clé de 128 bits (ESB-01). Lire reste ouvert.
+ * Sans tampon : la pile nous demande chaque valeur et nous confie chaque écriture. */
 #define CARAC(id, numero, props)                                                                   \
     {                                                                                              \
-        .properties = (props), .permissions = BLE_GATT_SRV_PERM_NONE,                              \
-        .min_key_size = BLE_GATT_SRV_MIN_ENCRY_KEY_SIZE, .uuid = BLE_UUID_INIT_128(UUID_OCTETS(numero)), \
+        .properties = (props),                                                                     \
+        .permissions = (((props) & (ECRIRE | SANS_REP)) != 0U) ? BLE_GATT_SRV_PERM_AUTHEN_WRITE : BLE_GATT_SRV_PERM_NONE, \
+        .min_key_size = CFG_ENCRYPTION_KEY_SIZE_MIN, .uuid = BLE_UUID_INIT_128(UUID_OCTETS(numero)), \
         .descrs = {.descr_count = sizeof(descrs_##id) / sizeof(descrs_##id[0]), .descrs_p = descrs_##id} \
     }
 
@@ -128,6 +134,7 @@ NO_INIT(static uint32_t memoire_pile[BLE_DYN_ALLOC_SIZE >> 2]);
 
 static service_t *srv;
 static ble_etat_t etat;
+static appairage_t appairage;
 static uint16_t poignees[SRV_NB]; /* de la valeur ; le CCCD est à + 1 */
 static uint16_t connexion = SANS_CONNEXION;
 static uint32_t t_connexion;
@@ -209,6 +216,16 @@ static bool demarrer_profils(void)
            ok(Gap_profile_set_dev_name(0, sizeof(nom) - 1U, nom), ETAPE_NOM);
 }
 
+/* La pile nous demande notre accord pour chaque appairage, même d'un appareil connu (ESB-02). */
+static bool demarrer_securite(void)
+{
+    return ok(aci_gap_set_io_capability(CFG_IO_CAPABILITY), ETAPE_SECURITE) &&
+           ok(aci_gap_set_security_requirements(CFG_BONDING_MODE, CFG_MITM_PROTECTION, CFG_SC_SUPPORT,
+                                                CFG_KEYPRESS_NOTIFICATION_SUPPORT, CFG_ENCRYPTION_KEY_SIZE_MIN,
+                                                CFG_ENCRYPTION_KEY_SIZE_MAX, GAP_PAIRING_RESP_FOR_ALL),
+              ETAPE_SECURITE);
+}
+
 static BLEEVT_EvtAckStatus_t evenement_gatt(aci_blecore_event *evt);
 
 bool pile_ble_demarrer(service_t *service)
@@ -218,13 +235,14 @@ bool pile_ble_demarrer(service_t *service)
     {
         return false;
     }
+    apr_init(&appairage);
     radio_demarrer();
     BLENVM_Init();
     if (PKAMGR_Init() == PKAMGR_ERROR)
     {
         return ok(BLE_STATUS_FAILED, ETAPE_MODULES);
     }
-    if (!demarrer_pile() || !demarrer_profils())
+    if (!demarrer_pile() || !demarrer_profils() || !demarrer_securite())
     {
         return false;
     }
@@ -307,6 +325,7 @@ static void connecte(uint8_t statut, uint16_t poignee, uint16_t intervalle, uint
     (void)aci_gap_set_advertising_enable(DISABLE, 0, NULL);
     connexion = poignee;
     t_connexion = HAL_GetTick();
+    apr_connexion(&appairage, true, t_connexion);
     negocie = false;
     etat.connecte = true;
     etat.refuse = false;
@@ -325,6 +344,7 @@ static void deconnecte(uint16_t poignee, uint8_t raison)
     connexion = SANS_CONNEXION;
     etat.connecte = false;
     etat.raison = raison;
+    apr_connexion(&appairage, false, HAL_GetTick());
     etat.changements++;
     srv_connexion(srv, false);
 }
@@ -347,6 +367,101 @@ static void negocier(uint32_t maintenant)
     {
         (void)aci_l2cap_connection_parameter_update_req(connexion, CONN_INTERVAL_MIN, CONN_INTERVAL_MAX, 0, CONN_COUPURE);
     }
+}
+
+/* --- Appairage ------------------------------------------------------------------------------- */
+
+/* Niveau 4 : LE Secure Connections, code vérifié, clé de 128 bits. */
+static bool liaison_securisee(void)
+{
+    uint8_t mode;
+    uint8_t niveau;
+    if (!appairage.securise && (connexion != SANS_CONNEXION) &&
+        (aci_gap_get_security_level(connexion, &mode, &niveau) == BLE_STATUS_SUCCESS) &&
+        (niveau == GAP_SECURITY_LEVEL_4))
+    {
+        apr_securiser(&appairage);
+    }
+    return appairage.securise;
+}
+
+static void donner_code(uint16_t poignee)
+{
+    uint32_t alea = 0U;
+    for (unsigned essai = 0U; essai < 4U; essai++)
+    {
+        if ((HW_RNG_GetRandom32(&alea) == HW_RNG_SUCCESS) && apr_tirer(&appairage, alea))
+        {
+            (void)ok(aci_gap_passkey_resp(poignee, appairage.code), ETAPE_SECURITE);
+            return;
+        }
+    }
+    (void)aci_gap_terminate(poignee, BLE_ERROR_TERMINATED_REMOTE_USER); /* pas de hasard, pas de code */
+}
+
+static void evenement_appairage(const aci_blecore_event *evt)
+{
+    const void *donnees = evt->data;
+    switch (evt->ecode)
+    {
+    case ACI_GAP_PAIRING_VSEVT_CODE:
+    {
+        const aci_gap_pairing_event_rp0 *e = donnees;
+        const bool accepte = (e->Connection_Handle == connexion) && apr_demande(&appairage, HAL_GetTick());
+        (void)ok(aci_gap_pairing_resp(e->Connection_Handle, accepte ? 1U : 0U), ETAPE_SECURITE);
+        break;
+    }
+    case ACI_GAP_PASSKEY_REQ_VSEVT_CODE:
+        donner_code(((const aci_gap_passkey_req_event_rp0 *)donnees)->Connection_Handle);
+        break;
+    case ACI_GAP_PAIRING_COMPLETE_VSEVT_CODE:
+    {
+        const aci_gap_pairing_complete_event_rp0 *e = donnees;
+        if (e->Connection_Handle != connexion)
+        {
+            break;
+        }
+        if (e->Status == CLE_ABSENTE_ICI)
+        {
+            apr_cle_perdue(&appairage);
+        }
+        apr_fin(&appairage, e->Status == BLE_STATUS_SUCCESS, HAL_GetTick());
+        break;
+    }
+    default:
+        break;
+    }
+}
+
+/* Un client qui ne sécurise pas la liaison ne garde pas la seule place. */
+static void surveiller_securite(uint32_t maintenant)
+{
+    (void)liaison_securisee();
+    if (apr_cycle(&appairage, maintenant))
+    {
+        (void)aci_gap_terminate(connexion, BLE_ERROR_TERMINATED_REMOTE_USER);
+    }
+}
+
+void pile_ble_ouvrir_appairage(void)
+{
+    apr_ouvrir(&appairage, HAL_GetTick());
+}
+
+bool pile_ble_oublier(void)
+{
+    apr_fermer(&appairage, HAL_GetTick());
+    const bool fait = ok(aci_gap_clear_security_db(), ETAPE_SECURITE);
+    if (connexion != SANS_CONNEXION)
+    {
+        (void)aci_gap_terminate(connexion, BLE_ERROR_TERMINATED_REMOTE_USER); /* sinon il resterait autorisé */
+    }
+    return fait;
+}
+
+appairage_t *pile_ble_appairage(void)
+{
+    return &appairage;
 }
 
 /* --- Événements ------------------------------------------------------------------------------ */
@@ -390,10 +505,12 @@ static BLEEVT_EvtAckStatus_t ecriture(const aci_gatt_srv_write_event_rp0 *e)
     {
         return BLEEVT_NoAck;
     }
-    const srv_code_t code = srv_ecrire(srv, c, e->Data, e->Data_Length);
+    /* La pile a déjà vérifié la permission de l'attribut : deuxième barrière avant le bras. */
+    const uint8_t code = liaison_securisee() ? (uint8_t)srv_ecrire(srv, c, e->Data, e->Data_Length)
+                                             : (uint8_t)BLE_ATT_ERR_INSUFF_AUTHENTICATION;
     if (e->Resp_Needed == 1U)
     {
-        (void)aci_gatt_srv_resp(e->Connection_Handle, e->CID, e->Attribute_Handle, (uint8_t)code, 0, NULL);
+        (void)aci_gatt_srv_resp(e->Connection_Handle, e->CID, e->Attribute_Handle, code, 0, NULL);
     }
     return BLEEVT_Ack;
 }
@@ -509,6 +626,10 @@ void BLEEVT_App_Notification(const hci_pckt *paquet)
                 etat.changements++;
             }
         }
+        else
+        {
+            evenement_appairage(b);
+        }
         break;
     }
     case HCI_HARDWARE_ERROR_EVT_CODE:
@@ -543,6 +664,7 @@ void pile_ble_cycle(uint32_t maintenant_ms)
     HAL_RADIO_TIMER_Tick();
     BLE_STACK_Tick();
     NVMDB_Tick();
+    surveiller_securite(HAL_GetTick());
     notifier();
     negocier(HAL_GetTick()); /* pas maintenant_ms : t_connexion peut être plus récent */
     gerer_visibilite(maintenant_ms);

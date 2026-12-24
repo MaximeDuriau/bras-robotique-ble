@@ -147,6 +147,18 @@ Une entrée par séance : ce qui a été fait, les problèmes rencontrés et leu
   - Reste à mesurer : la durée d'écriture d'un programme de 32 points (7 blocs).
 - **Intégration continue** (`.github/workflows/tests.yml`) : tests avec sanitizers, couverture (95 % au moins) et analyse statique à chaque push.
   - Commandes essayées sur le PC : cppcheck ne trouve rien, aucun comportement indéfini, presque 100 % des lignes couvertes.
-  - Premier passage sur GitHub : couverture et analyse statique vertes, tests avec sanitizers rouges à la compilation. `1UL` fait 64 bits sous Linux et 32 sous Windows, d'où une conversion refusée dans `test_demo.c`. Remplacé par `1U`. **Deuxième passage à vérifier.**
+  - Premier passage sur GitHub : couverture et analyse statique vertes, tests avec sanitizers rouges à la compilation. `1UL` fait 64 bits sous Linux et 32 sous Windows, d'où une conversion refusée dans `test_demo.c`. Remplacé par `1U`. **Deuxième passage : les trois tâches sont vertes**, contrôle mémoire de Linux compris.
   - Deux commentaires de `test_sequence.c` n'étaient pas en UTF-8 : corrigés.
+- **Appairage Bluetooth** (ESB-01, ESB-02), WB09KE version 0.5.0 : seul un appareil autorisé peut commander le bras.
+  - B2 enfoncé 2 s ouvre l'appairage pendant 30 s ; 10 s oublie tous les appareils. La pince agit donc au relâchement de B2. B1 et STOP restent immédiats.
+  - Code à 6 chiffres tiré au hasard et affiché sur `passerelle.cmd` : le port USB sert d'écran, option que la doc n'avait pas envisagée. Les lignes d'état s'arrêtent pendant ce temps, sinon elles chasseraient le code.
+  - Un client non autorisé est déconnecté après 10 s. Lectures et télémétrie restent ouvertes.
+  - L'interface commence par « je suis là », une écriture sans effet sur le bras : son refus doit faire apparaître la demande de code.
+  - 22 tests et 34 bugs injectés. Compilé sans avertissement, +10 Ko.
+  - L'interface passe du port 8765 au port 8790 : un autre programme du PC utilisait déjà le premier. Les réglages gardés par le navigateur sont liés à l'adresse, donc remis à zéro.
+  - **Essai sur la carte le 24/12/2026 : réussi**, avec l'interface sous Windows. Sans appui sur B2, appairage refusé et message clair ; après l'appui de 2 s, code affiché, tapé, « réussi ». Après une coupure de la Nucleo, reconnexion sans code. Appui court sur B2 : la pince bouge.
+  - Une fois, la fenêtre du navigateur n'a pas trouvé `ArmCtrl` alors que Windows le captait en moins de 2 s. Cause inconnue ; vu juste après un RESET de la Nucleo.
+  - Deuxième série, réussie : mauvais code → « échoué », puis bon code → « réussi ». Mouvement lancé depuis l'interface et arrêté par `STOP`.
+  - Oubli des appareils (B2 pendant 10 s) : réussi (constaté à l'essai, sans relevé de console).
+  - Reste à essayer : la déconnexion à 10 s d'un client non autorisé. L'interface part d'elle-même avant.
 - **Suite** : commander le reste de l'étape 1 (2 × STS3215M 1:345 7,4 V, carte d'adaptation, arrêt d'urgence, analyseur logique).

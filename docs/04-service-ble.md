@@ -2,6 +2,7 @@
 
 | Version | Date | Statut |
 |---|---|---|
+| 0.5 | 23/12/2026 | Appairage par code affiché, écritures réservées aux appareils autorisés |
 | 0.4 | 23/12/2026 | Signal de présence du client (commande système 5) |
 | 0.3 | 22/12/2026 | Service écrit : codes d'erreur, comportement à la déconnexion |
 | 0.2 | 18/12/2026 | Brouillon — service du bras robotique |
@@ -85,6 +86,7 @@ Chaque caractéristique porte un descripteur de description (*Characteristic Use
 | `0x13` | « Commande système » : numéro inconnu |
 | `0x80` | La RA4E2 ne répond pas : rien n'a été envoyé |
 | `0x81` | Trop de commandes en attente : recommencer |
+| `0x05` | Écriture : appareil non autorisé (§ 5). Code standard, rendu par la pile |
 | `0x82` | Lecture : valeur pas encore reçue de la RA4E2 |
 
 « Jog » n'a pas de réponse : ses erreurs ne remontent pas.
@@ -114,14 +116,25 @@ Chaque caractéristique porte un descripteur de description (*Characteristic Use
 
 | Version | Règle |
 |---|---|
-| V3 | Pas de sécurité : n'importe quel appareil proche peut se connecter **et faire bouger le bras**. Acceptable sur un banc de test surveillé, **risque documenté**. |
-| V4 | Les écritures exigent une liaison chiffrée et authentifiée : LE Secure Connections + bonding (ESB-01). |
-| V4 | L'appairage n'est accepté que pendant 30 s après un appui long sur un bouton de la Nucleo (ESB-02). |
+| V3 (jusqu'à 0.4.0) | Pas de sécurité : n'importe quel appareil proche pouvait se connecter **et faire bouger le bras**. |
+| V4 (0.5.0) | Les écritures exigent une liaison chiffrée et authentifiée : LE Secure Connections obligatoire, clé de 128 bits, bonding (ESB-01). Sinon, erreur ATT 0x05. |
+| V4 (0.5.0) | L'appairage n'est accepté que pendant 30 s après un appui de 2 s sur **B2** (ESB-02). Un appui long autorise un seul nouvel appareil. |
+| V4 (0.5.0) | Un client dont la liaison n'est pas sécurisée au bout de 10 s est déconnecté : il occuperait la seule place. |
 | V4 (option) | Après appairage, seuls les appareils connus peuvent se connecter (liste de filtrage). |
 
-Méthode d'appairage à choisir (PO-4) : la Nucleo n'a ni écran ni clavier, donc les options réalistes sont un **passkey fixe** (protège contre l'interception si le code reste secret) ou **« Just Works »** (chiffré mais sans protection contre l'interception).
+**Méthode d'appairage (PO-4)** : un **code à 6 chiffres tiré au hasard** à chaque appairage, affiché sur le port série USB de la Nucleo (`passerelle.cmd`) et tapé sur le nouvel appareil. La carte se déclare « affichage seul ». Un code fixe serait visible dans le dépôt ; « Just Works » ne protège pas contre un attaquant qui s'intercale. Contrepartie : il faut un PC relié à la Nucleo pour ajouter un appareil, pas pour s'en servir ensuite.
+
+- **Oublier tous les appareils** : B2 enfoncé 10 s. Il faut aussi supprimer `ArmCtrl` des réglages Bluetooth de chaque appareil, sinon il tente de se reconnecter avec l'ancienne clé.
+- Deux barrières refusent une écriture : la permission de l'attribut dans la pile de ST, puis `ecriture()` dans `ble/pile_ble.c`.
+
+**Limites connues**
+- Les **lectures et la télémétrie restent ouvertes** (ESB-01 ne protège que les écritures) : un appareil proche peut voir la position du bras pendant 10 s.
+- Un appareil malveillant peut se reconnecter sans cesse et occuper la place. Il ne peut pas commander le bras.
+- Quelqu'un qui a accès à la carte peut ouvrir la fenêtre et lire le code.
 
 ## 6. Tests avec nRF Connect ou ST BLE Toolbox
+
+L'appareil doit être autorisé (§ 5), sinon chaque écriture est refusée et la connexion coupée au bout de 10 s.
 
 Les valeurs s'écrivent en hexadécimal little-endian :
 

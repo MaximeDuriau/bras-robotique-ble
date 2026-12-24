@@ -3,9 +3,18 @@
 // surNotification(nom, DataView), surDeconnexion().
 // Page à servir depuis localhost ou en HTTPS (contexte sécurisé obligatoire).
 
-import { UUID } from './config.js';
+import { UUID, COMMANDE, VERSION_APPAIRAGE } from './config.js';
+import { encoderCommande, decoderInfo } from './protocole.js';
 
 const NOTIFICATIONS = ['telemArticulaire', 'telemPose', 'statutPasserelle'];
+
+/** Le bras n'accepte pas les commandes de cet appareil (ESB-01). */
+export class NonAutorise extends Error {
+  constructor() {
+    super("cet appareil n'est pas autorisé");
+    this.name = 'NonAutorise';
+  }
+}
 
 export class TransportBle {
   static disponible() {
@@ -42,11 +51,40 @@ export class TransportBle {
       }
     }
 
+    await this.autoriser();
+
     for (const nom of NOTIFICATIONS) {
       const c = this.caracteristiques[nom];
       if (!c) continue;
       c.addEventListener('characteristicvaluechanged', (e) => this.surNotification?.(nom, e.target.value));
       await c.startNotifications();
+    }
+  }
+
+  /**
+   * Première écriture, avant tout le reste : la Nucleo la refuse tant que la liaison n'est pas
+   * sécurisée, et ce refus fait ouvrir au navigateur la fenêtre où taper le code.
+   * « Je suis là » ne fait pas bouger le bras.
+   */
+  async autoriser() {
+    const { commande, informations } = this.caracteristiques;
+    if (!commande) return;
+    try {
+      await commande.writeValueWithResponse(encoderCommande(COMMANDE.PRESENCE));
+    } catch {
+      if (!(await this.sansAppairage(informations))) throw new NonAutorise();
+    }
+  }
+
+  /** Programme de la Nucleo d'avant l'appairage : l'écriture a échoué pour une autre raison. */
+  async sansAppairage(informations) {
+    try {
+      const version = decoderInfo(await informations.readValue()).versionWb;
+      if (!version) return false;
+      const k = version.findIndex((v, i) => v !== VERSION_APPAIRAGE[i]);
+      return k >= 0 && version[k] < VERSION_APPAIRAGE[k];
+    } catch {
+      return false; // déconnecté entre-temps, ou valeur pas encore connue
     }
   }
 

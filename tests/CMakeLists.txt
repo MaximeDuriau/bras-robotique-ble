@@ -144,6 +144,8 @@ add_library(passerelle STATIC
     ${PASSERELLE_DIR}/passerelle.c
     ${PASSERELLE_DIR}/affichage.c
     ${PASSERELLE_DIR}/service.c
+    ${PASSERELLE_DIR}/appairage.c
+    ${PASSERELLE_DIR}/appui.c
 )
 target_include_directories(passerelle PUBLIC ${PASSERELLE_DIR})
 target_link_libraries(passerelle PUBLIC common)
@@ -216,6 +218,7 @@ add_unit_test(test_dispatcher)
 add_unit_test(test_serie)
 add_unit_test(test_passerelle)
 add_unit_test(test_service)
+add_unit_test(test_appairage)
 add_unit_test(test_deux_cartes)
 add_unit_test(test_telemetrie)
 add_unit_test(test_commande)

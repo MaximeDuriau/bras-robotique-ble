@@ -13,7 +13,7 @@ import sys
 import threading
 import urllib.request
 
-PORT = 8765  # fixe : les positions gardées dans le navigateur sont liées à l'adresse
+PORT = 8790  # fixe : les positions gardées dans le navigateur sont liées à l'adresse
 PAGE = pathlib.Path(__file__).resolve().parent / "web-dashboard"
 ADRESSE = f"http://localhost:{PORT}/"
 

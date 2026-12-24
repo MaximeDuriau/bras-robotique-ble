@@ -106,9 +106,9 @@ Tout le logiciel est écrit pour **6 servos**, mais la liste des servos présent
 1. **Détection des défauts** (ES-05 à ES-07) et campagne d'injection : carton sur la trajectoire, servo débranché, seuil de température abaissé, alimentation coupée. Chaque essai est consigné dans un tableau.
 2. **Watchdogs** sur les deux cartes, et remontée de la cause du reset (ES-09). *Côté RA4E2, tout est écrit (`taches/supervision`, `app/watchdog`, `safety/cause_reset`) ; essayé sur la carte avec la commande `geler` de la console (4 tâches sur 4) ; reste à vérifier la cause « bouton reset ». Côté WB09KE, tout reste à faire.*
 3. **Data flash** (EF-14) : paramètres et séquences, chacun en deux copies avec un numéro de version et un CRC. Si aucune n'est valide, on charge les valeurs par défaut. *Écrit et testé sur PC (`taches/stockage`), essayé sur la carte avec le faux bras (`app/flash_donnees`) : réglages et programme retrouvés après une coupure.*
-4. **Sécurité BLE** (ESB-01, ESB-02) : choisir la méthode d'appairage (PO-4).
+4. **Sécurité BLE** (ESB-01, ESB-02) : code tiré au hasard et affiché par le port série USB (PO-4). *Écrit, règles testées sur PC (`passerelle/appairage`), essayé sur la carte : refus, bon et mauvais code, reconnexion sans code après une coupure, oubli des appareils. Reste à essayer : déconnexion à 10 s d'un client non autorisé.*
 5. **Basse consommation de la WB09KE** (EC-01 à EC-03).
-6. **Intégration continue (GitHub Actions)** : tests unitaires, couverture, cppcheck, et si possible compilation des deux firmwares. *Les trois premiers sont écrits (`.github/workflows/tests.yml`). Reste la compilation des firmwares.*
+6. **Intégration continue (GitHub Actions)** : tests unitaires, couverture, cppcheck, et si possible compilation des deux firmwares. *Les trois premiers tournent à chaque push (`.github/workflows/tests.yml`). Reste la compilation des firmwares.*
 7. **README final** : photo, GIF de démo, schéma, résultats chiffrés, « Difficultés rencontrées et solutions ».
 8. **Bonus** : version anglaise des docs principales, shield KiCad.
 

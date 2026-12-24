@@ -23,23 +23,29 @@ Ne relie **ni 5 V ni 3,3 V**. D0 et D1 de la Nucleo ne sont pas reliées au micr
 
 ## Ce qu'on doit voir
 
-- LED **bleue** : clignote, visible en Bluetooth ; fixe, un client est connecté. LED **verte** : la RA4E2 répond. LED **rouge** : bras en défaut.
+- LED **bleue** : clignote, visible en Bluetooth ; clignote vite, appairage ouvert ; fixe, un client est connecté. LED **verte** : la RA4E2 répond. LED **rouge** : bras en défaut.
 - Port série USB, 115 200 bauds : une ligne d'état par seconde. Pour la lire, double-clique sur `tools/console/passerelle.cmd`.
 
 | Bouton | Commande |
 |---|---|
 | B1 | Couple actif ou relâché ; en défaut, acquitte le défaut |
-| B2 | Ouvre ou ferme la pince |
+| B2, appui court | Ouvre ou ferme la pince, au relâchement |
+| B2, 2 s | Autorise un nouvel appareil Bluetooth pendant 30 s |
+| B2, 10 s | Oublie tous les appareils autorisés |
 | B3 | `STOP` |
 
 Pendant `demo on`, la RA4E2 ignore ces commandes : « aucune réponse » est normal.
 
 ## Essayer le Bluetooth
 
-⚠ **Pas de sécurité pour l'instant** : tout appareil proche peut se connecter et commander le bras.
+Seul un appareil autorisé peut commander le bras. La première fois :
 
-1. Sur un PC qui a le Bluetooth, double-clique sur `tools\interface.cmd`.
-2. Clique sur « Connecter en Bluetooth » et choisis `ArmCtrl`. La LED bleue devient fixe.
+1. Ouvre `tools\console\passerelle.cmd` : c'est là que le code s'affichera.
+2. Garde **B2** enfoncé 2 secondes. La LED bleue clignote vite, pendant 30 s.
+3. Double-clique sur `tools\interface.cmd`, clique sur « Connecter en Bluetooth » et choisis `ArmCtrl`.
+4. Tape le code à 6 chiffres dans la fenêtre qui s'ouvre. Si aucune ne s'ouvre, ajoute `ArmCtrl` dans les réglages Bluetooth de Windows, puis reconnecte-toi depuis l'interface.
+
+Les fois suivantes, l'étape 3 suffit, même après une coupure de courant. « N'est plus autorisé ici » : supprime `ArmCtrl` des réglages Bluetooth de l'appareil et recommence.
 
 Avec un téléphone : l'application nRF Connect, et les valeurs de la [doc 04 § 6](../../docs/04-service-ble.md#6-tests-avec-nrf-connect-ou-st-ble-toolbox). Un seul client à la fois : connecté, `ArmCtrl` disparaît des recherches.
 

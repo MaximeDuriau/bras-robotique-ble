@@ -6,7 +6,7 @@ Application pour bouger le bras depuis un PC (exigence EF-13, [doc 04 § 7](../.
 
 Double-clic sur `tools\interface.cmd`. L'interface s'ouvre dans sa propre fenêtre ; la fermer arrête tout. Il faut Windows, Python 3, et Edge ou Chrome.
 
-Sans le lanceur (autre système, Android) : `python -m http.server 8765 --bind 127.0.0.1 --directory tools/web-dashboard`, puis <http://localhost:8765> dans Chrome ou Edge. Web Bluetooth exige `localhost` ou HTTPS : ouvrir `index.html` directement ne marche pas.
+Sans le lanceur (autre système, Android) : `python -m http.server 8790 --bind 127.0.0.1 --directory tools/web-dashboard`, puis <http://localhost:8790> dans Chrome ou Edge. Web Bluetooth exige `localhost` ou HTTPS : ouvrir `index.html` directement ne marche pas.
 
 ## Utiliser
 

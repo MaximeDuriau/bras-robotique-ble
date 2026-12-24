@@ -67,12 +67,12 @@
 #define CFG_BONDING_MODE                    (1)
 #define CFG_FIXED_PIN                       (111111)
 #define CFG_ENCRYPTION_KEY_SIZE_MAX         (16)
-#define CFG_ENCRYPTION_KEY_SIZE_MIN         (8)
+#define CFG_ENCRYPTION_KEY_SIZE_MIN         (16)
 
 /**
  * Define IO capabilities
  */
-#define CFG_IO_CAPABILITY                   GAP_IO_CAP_DISPLAY_YES_NO
+#define CFG_IO_CAPABILITY                   GAP_IO_CAP_DISPLAY_ONLY /* le port serie USB */
 
 /**
  * Define MITM modes
@@ -82,7 +82,7 @@
 /**
  * Define Secure Connections Support
  */
-#define CFG_SC_SUPPORT                      GAP_SC_OPTIONAL
+#define CFG_SC_SUPPORT                      GAP_SC_MANDATORY
 
 /**
  * Define Keypress Notification Support
@@ -320,7 +320,7 @@
  ******************************************************************************/
 #define CFG_BLE_CONTROLLER_SCAN_ENABLED                   (0U)
 #define CFG_BLE_CONTROLLER_PRIVACY_ENABLED                (0U)
-#define CFG_BLE_SECURE_CONNECTIONS_ENABLED                (0U)
+#define CFG_BLE_SECURE_CONNECTIONS_ENABLED                (1U)
 #define CFG_BLE_CONTROLLER_DATA_LENGTH_EXTENSION_ENABLED  (0U)
 #define CFG_BLE_CONTROLLER_2M_CODED_PHY_ENABLED           (0U)
 #define CFG_BLE_CONTROLLER_EXT_ADV_SCAN_ENABLED           (0U)

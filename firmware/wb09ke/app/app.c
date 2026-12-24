@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "affichage.h"
+#include "appui.h"
 #include "liaison_uart.h"
 #include "main.h"
 #include "passerelle.h"
@@ -19,6 +20,7 @@
 
 #define AFFICHAGE_MS  1000U
 #define CLIGNOTE_MS   500U
+#define CLIGNOTE_VITE_MS 100U /* appairage ouvert */
 #define ANTI_REBOND_MS 30U
 
 /* Codes d'état de la RA4E2 (doc 02 § 5). */
@@ -40,7 +42,8 @@ static serie_t serie;
 static passerelle_t passerelle;
 static service_t service;
 static bool ble_pret;
-static bouton_t boutons[] = {{B1, false, false, 0U}, {B2, false, false, 0U}, {B3, false, false, 0U}};
+static bouton_t boutons[] = {{B1, false, false, 0U}, {B3, false, false, 0U}}; /* agissent dès l'appui */
+static appui_t appui_b2;
 
 /* @return true une fois par appui, quand le contact est stable. */
 static bool vient_d_etre_appuye(bouton_t *b, uint32_t maintenant)
@@ -85,6 +88,44 @@ static void commande_du_bouton(Button_TypeDef bouton)
     if (!pas_commander(&passerelle, &cmd))
     {
         pc_ecrire("Commande refusée : RA4E2 injoignable ou file pleine\r\n");
+    }
+}
+
+/* Court : la pince. 2 s : autoriser un nouvel appareil. 10 s : les oublier tous. */
+static void gerer_b2(uint32_t maintenant)
+{
+    const apu_type_t appui = apu_cycle(&appui_b2, BSP_PB_GetState(B2) != 0, maintenant);
+    if (appui == APU_COURT)
+    {
+        commande_du_bouton(B2);
+    }
+    else if (!ble_pret)
+    {
+        /* pas de Bluetooth, pas d'appairage */
+    }
+    else if (appui == APU_LONG)
+    {
+        pile_ble_ouvrir_appairage();
+    }
+    else if (appui == APU_TRES_LONG)
+    {
+        pc_ecrire(pile_ble_oublier() ? "Appairage : tous les appareils sont oubliés\r\n"
+                                     : "Appairage : les appareils n'ont pas pu être oubliés\r\n");
+    }
+    else
+    {
+        /* bouton au repos, ou appui en cours */
+    }
+}
+
+static void afficher_appairage(char *ligne, size_t taille)
+{
+    appairage_t *a = pile_ble_appairage();
+    apr_nouvelle_t n;
+    while ((n = apr_nouvelle(a)) != APR_RIEN)
+    {
+        aff_appairage(ligne, taille, n, a->code);
+        pc_ecrire(ligne);
     }
 }
 
@@ -150,19 +191,22 @@ static void afficher(uint32_t maintenant)
         aff_resultat(ligne, sizeof ligne, &resultat);
         pc_ecrire(ligne);
     }
-    if ((maintenant - t_etat) >= AFFICHAGE_MS)
+    const appairage_t *apr = pile_ble_appairage();
+    /* Pas de lignes d'état pendant un appairage : le code doit rester à l'écran. */
+    if (!apr->fenetre && !apr->en_cours && ((maintenant - t_etat) >= AFFICHAGE_MS))
     {
         t_etat = maintenant;
         aff_etat(ligne, sizeof ligne, &passerelle, &serie);
         pc_ecrire(ligne);
     }
     afficher_ble(ligne, sizeof ligne);
+    afficher_appairage(ligne, sizeof ligne);
     afficher_presence();
-    if (service.connecte)
+    if (service.connecte && !apr->fenetre)
     {
         (void)BSP_LED_On(LED_BLUE);
     }
-    else if ((maintenant - t_clignote) >= CLIGNOTE_MS)
+    else if ((maintenant - t_clignote) >= (apr->fenetre ? CLIGNOTE_VITE_MS : CLIGNOTE_MS))
     {
         t_clignote = maintenant;
         (void)BSP_LED_Toggle(LED_BLUE);
@@ -178,7 +222,7 @@ void app_demarrer(void)
     pas_init(&passerelle);
     srv_init(&service, &passerelle);
     (void)HAL_UARTEx_EnableFifoMode(&hcom_uart[COM1]);
-    pc_ecrire("\r\nPasserelle WB09KE. B1 : couple, B2 : pince, B3 : STOP\r\n");
+    pc_ecrire("\r\nPasserelle WB09KE. B1 : couple, B2 : pince (2 s : appairage), B3 : STOP\r\n");
     if (!liaison_uart_ouvrir(&serie))
     {
         Error_Handler();
@@ -209,6 +253,7 @@ void app_cycle(void)
             commande_du_bouton(boutons[i].bouton);
         }
     }
+    gerer_b2(maintenant);
     while (pas_prochain(&passerelle, maintenant, &paquet))
     {
         (void)ser_emettre(&serie, &paquet);

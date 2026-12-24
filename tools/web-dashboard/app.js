@@ -9,7 +9,7 @@ import {
 import * as P from './protocole.js';
 import { cinematiqueDirecte, cinematiqueInverse, dansButees, dureeMinimale, dureeLigne } from './cinematique.js';
 import { SimulateurBras } from './simulateur.js';
-import { TransportBle } from './ble.js';
+import { TransportBle, NonAutorise } from './ble.js';
 import { Vue3D } from './vue3d.js';
 
 const $ = (id) => document.getElementById(id);
@@ -117,7 +117,9 @@ async function connecter(nouveau) {
     nouveau.deconnecter();
     // NotFoundError : l'utilisateur a fermé la fenêtre de choix, ce n'est pas une panne.
     if (e.name !== 'NotFoundError') {
-      $('accueil-erreur').textContent = `Connexion impossible. Vérifie que la LED bleue de la Nucleo clignote, puis réessaie. (${e.message})`;
+      $('accueil-erreur').textContent = e instanceof NonAutorise
+        ? "Cet appareil n'est pas encore autorisé à piloter le bras. Sur la Nucleo, garde le bouton B2 enfoncé 2 secondes, puis reconnecte-toi et tape le code affiché par passerelle.cmd. Si aucune fenêtre ne demande le code, ajoute ArmCtrl dans les réglages Bluetooth de l'ordinateur."
+        : `Connexion impossible. Vérifie que la LED bleue de la Nucleo clignote, puis réessaie. (${e.message})`;
       journal(`Connexion impossible : ${e.message}`, true);
     }
     majConnexion();
