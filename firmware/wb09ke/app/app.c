@@ -17,6 +17,7 @@
 #include "pile_ble.h"
 #include "serie.h"
 #include "service.h"
+#include "sommeil.h"
 
 #define AFFICHAGE_MS  1000U
 #define CLIGNOTE_MS   500U
@@ -196,7 +197,7 @@ static void afficher(uint32_t maintenant)
     if (!apr->fenetre && !apr->en_cours && ((maintenant - t_etat) >= AFFICHAGE_MS))
     {
         t_etat = maintenant;
-        aff_etat(ligne, sizeof ligne, &passerelle, &serie);
+        aff_etat(ligne, sizeof ligne, &passerelle, &serie, sommeil_eveille());
         pc_ecrire(ligne);
     }
     afficher_ble(ligne, sizeof ligne);
@@ -230,6 +231,12 @@ void app_demarrer(void)
     /* Sans Bluetooth, la liaison avec la RA4E2 et les boutons continuent. */
     ble_pret = pile_ble_demarrer(&service);
     pc_ecrire(ble_pret ? "Bluetooth : prêt, nom " PILE_BLE_NOM "\r\n" : "Bluetooth : la pile n'a pas démarré\r\n");
+    sommeil_demarrer();
+}
+
+static bool peut_dormir(void)
+{
+    return !ble_pret || pile_ble_peut_dormir();
 }
 
 void app_cycle(void)
@@ -261,4 +268,6 @@ void app_cycle(void)
     liaison_uart_envoyer();
     afficher(maintenant);
     pc_envoyer();
+    /* Réveil au plus tard 1 ms après : assez court pour les délais et les octets restants. */
+    sommeil_dormir(peut_dormir);
 }

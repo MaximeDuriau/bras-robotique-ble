@@ -161,4 +161,12 @@ Une entrée par séance : ce qui a été fait, les problèmes rencontrés et leu
   - Deuxième série, réussie : mauvais code → « échoué », puis bon code → « réussi ». Mouvement lancé depuis l'interface et arrêté par `STOP`.
   - Oubli des appareils (B2 pendant 10 s) : réussi (constaté à l'essai, sans relevé de console).
   - Reste à essayer : la déconnexion à 10 s d'un client non autorisé. L'interface part d'elle-même avant.
+- **Basse consommation de la WB09KE** (EC-02), version 0.5.1 : le processeur dort dès qu'il n'a rien à faire, 1 ms au plus.
+  - Mode « Sleep » et pas DEEPSTOP, qui couperait la liaison avec la RA4E2 ([doc 02 § 7](02-architecture.md#7-logiciel-de-la-wb09ke)).
+  - La vérification et l'endormissement se font interruptions coupées, sinon un événement radio arrivé entre les deux attendrait le réveil suivant.
+  - La ligne d'état donne la part du temps éveillée, pour juger le résultat sans appareil de mesure. `SOMMEIL_ACTIF` à 0 dans `app/sommeil.h` : version sans sommeil, pour comparer.
+  - 6 tests, 11 bugs injectés, tous détectés. Compilé sans avertissement.
+  - **Essai sur la carte le 24/12/2026 : réussi.** Processeur éveillé 17 % du temps sans client et 18,5 % avec un client, bras en mouvement compris. Aucune trame perdue, aucune erreur, aucune notification sautée. `STOP` et reconnexion corrects.
+  - Vu pendant l'essai : 7 `MOVE_JOINTS` refusés (`HORS_LIMITES`). Les butées de l'interface étaient plus larges que celles de la RA4E2. Interface alignée.
+  - Reste à faire : mesurer le courant (EC-03).
 - **Suite** : commander le reste de l'étape 1 (2 × STS3215M 1:345 7,4 V, carte d'adaptation, arrêt d'urgence, analyseur logique).

@@ -36,6 +36,9 @@ void pile_ble_cycle(uint32_t maintenant_ms);
 
 const ble_etat_t *pile_ble_etat(void);
 
+/** @return true si la pile n'a rien à faire avant la prochaine interruption. */
+bool pile_ble_peut_dormir(void);
+
 /** @brief Autorise un nouvel appareil à s'appairer pendant APR_FENETRE_MS. */
 void pile_ble_ouvrir_appairage(void);
 

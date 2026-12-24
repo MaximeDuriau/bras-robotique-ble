@@ -28,7 +28,7 @@ static dixieme_t dixieme(int16_t v)
     return d;
 }
 
-void aff_etat(char *dst, size_t taille, const passerelle_t *p, const serie_t *s)
+void aff_etat(char *dst, size_t taille, const passerelle_t *p, const serie_t *s, uint16_t eveille)
 {
     static const char *const STATUTS[] = {"ok", "injoignable", "redémarrée", "sans réponse"};
     static const char *const ETATS[] = {"INIT", "RELACHE", "MAINTIEN", "MOUVEMENT", "MANUEL", "ARRET_CONTROLE", "DEFAUT"};
@@ -52,10 +52,10 @@ void aff_etat(char *dst, size_t taille, const passerelle_t *p, const serie_t *s)
     if ((n >= 0) && ((size_t)n < taille))
     {
         (void)snprintf(&dst[n], taille - (size_t)n,
-                       " | reçues %lu, perdues %lu | CRC %lu, COBS %lu, port %lu | réémises %lu, abandons %lu\r\n",
+                       " | reçues %lu, perdues %lu | CRC %lu, COBS %lu, port %lu | réémises %lu, abandons %lu | éveillée %u.%u %%\r\n",
                        (unsigned long)s->rx.trames_ok, (unsigned long)p->trames_perdues, (unsigned long)s->rx.erreurs_crc,
                        (unsigned long)s->rx.erreurs_cobs, (unsigned long)s->erreurs, (unsigned long)p->reemissions,
-                       (unsigned long)p->timeouts);
+                       (unsigned long)p->timeouts, (unsigned)eveille / 10U, (unsigned)eveille % 10U);
     }
 }
 

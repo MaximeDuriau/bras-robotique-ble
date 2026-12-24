@@ -49,10 +49,24 @@ Les fois suivantes, l'étape 3 suffit, même après une coupure de courant. « N
 
 Avec un téléphone : l'application nRF Connect, et les valeurs de la [doc 04 § 6](../../docs/04-service-ble.md#6-tests-avec-nrf-connect-ou-st-ble-toolbox). Un seul client à la fois : connecté, `ArmCtrl` disparaît des recherches.
 
+## Mesurer la consommation
+
+La ligne d'état finit par « éveillée x % » : la part du temps où le processeur ne dort pas.
+
+Pour le courant (EC-03), il faut un multimètre en mA continu :
+
+1. Débranche l'USB de la Nucleo **et** l'alimentation de la RA4E2 : on ne touche à rien sous tension.
+2. Retire le cavalier **JP2** et mets le multimètre à sa place, en série.
+3. Rebranche, puis note le courant dans chaque situation : visible en Bluetooth, connecté, connecté avec le bras en mouvement.
+4. Recommence avec `SOMMEIL_ACTIF` à 0 dans `app/sommeil.h` pour voir le gain.
+5. Débranche tout avant de remettre JP2.
+
+Compare les situations avec les mêmes LED allumées : leur courant peut passer par JP2.
+
 ## Contenu
 
-- `passerelle/` : logique de la liaison, service Bluetooth et textes. C pur, testé sur PC.
-- `app/` : boucle principale, boutons, LED, port série.
+- `passerelle/` : logique de la liaison, service Bluetooth, appairage et textes. C pur, testé sur PC.
+- `app/` : boucle principale, boutons, LED, port série, mise en sommeil.
 - `ble/` : radio et pile Bluetooth, table du service, connexion.
 - `st/` : pile Bluetooth de ST, **sous la licence de ST, pas sous licence MIT** (voir `st/README.md`).
 - `common/` : dossier lié vers `firmware/common`.

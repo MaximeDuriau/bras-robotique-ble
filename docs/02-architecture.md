@@ -247,8 +247,10 @@ Mise en œuvre : `safety/defauts.c`. La détection renvoie les causes **présent
 | `ble_app` | Advertising, connexion, service GATT ([doc 04](04-service-ble.md)) |
 | `bridge` | Écriture GATT → commande UART ; trame UART → notification ou valeur mémorisée |
 | `link_uart` | Trames COBS + CRC, ACK et réémission, file de 4 commandes, heartbeat |
-| `power` | Modes basse consommation (V4) |
+| `app/sommeil` | Arrêt du processeur entre deux événements (EC-02), part du temps éveillée |
 | `wdt` | Watchdog (V4) |
+
+**Basse consommation** : mode « Sleep », où seul le processeur s'arrête. La radio, les ports série et l'horloge de 1 ms continuent, donc un réveil au moins toutes les 1 ms. Le mode DEEPSTOP consommerait bien moins, mais il coupe le port série : la RA4E2 envoie sa télémétrie sans arrêt et arrête le bras après 300 ms sans signe de vie (ES-02). À revoir seulement si la WB09KE passe sur batterie.
 
 ## 8. Exemple de séquence : mouvement cartésien depuis le téléphone
 

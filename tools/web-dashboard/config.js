@@ -25,13 +25,14 @@ export const UUID = {
 // r0 : décalage horizontal de l'axe de l'épaule par rapport à l'axe de la base.
 export const DIMENSIONS = { h0: 116.6, r0: 30.3992, L1: 116.0, L2: 135.0002, L3: 159.4232 };
 
-// PROVISOIRE : butées logicielles en degrés, articulations 1 à 5 (doc 08 § 5).
+// PROVISOIRE : butées logicielles en degrés, articulations 1 à 5 (doc 08 § 5). Les mêmes que la
+// RA4E2 (demo/bras_simule.c), sinon l'interface propose des positions que le bras refuse.
 export const BUTEES = [
   { min: -110, max: 110 },
-  { min: 0, max: 180 },
-  { min: -170, max: 100 },
-  { min: -110, max: 110 },
-  { min: -160, max: 160 },
+  { min: -90, max: 150 },
+  { min: -160, max: 10 },
+  { min: -95, max: 95 },
+  { min: -150, max: 150 },
 ];
 
 export const NOMS_ARTICULATIONS = ['Base', 'Épaule', 'Coude', 'Poignet (flexion)', 'Poignet (rotation)'];

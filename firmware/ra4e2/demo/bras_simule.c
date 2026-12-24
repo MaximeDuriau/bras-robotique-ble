@@ -7,6 +7,7 @@
 #include <stddef.h>
 #include <string.h>
 
+/* À recopier dans tools/web-dashboard/config.js : l'interface vérifie avant d'envoyer. */
 static const butees_t BUTEES = {{-1100, -900, -1600, -950, -1500}, {1100, 1500, 100, 950, 1500}};
 static const int16_t REPOS[CMD_NB_ARTICULATIONS] = {0, 700, -1300, 600, 0};
 /* 60 °/s, 200 °/s², 80 mm/s, écart 10°, charge 80 %, 55 °C, pince 50 % */

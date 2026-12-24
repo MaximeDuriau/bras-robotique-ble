@@ -27,7 +27,7 @@ extern "C" {
 /** Version du programme de la WB09KE, dans « Informations ». */
 #define SRV_VERSION_MAJEURE   0U
 #define SRV_VERSION_MINEURE   5U
-#define SRV_VERSION_CORRECTIF 0U
+#define SRV_VERSION_CORRECTIF 1U
 
 /** « Commande système » n° 5 : le client est toujours là. Reste ici, la RA4E2 ne la reçoit pas. */
 #define SRV_CMD_PRESENCE 5U

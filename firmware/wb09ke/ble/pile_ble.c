@@ -674,3 +674,8 @@ const ble_etat_t *pile_ble_etat(void)
 {
     return &etat;
 }
+
+bool pile_ble_peut_dormir(void)
+{
+    return BLE_STACK_SleepCheck() != (uint8_t)POWER_SAVE_LEVEL_RUNNING;
+}

@@ -473,8 +473,8 @@ static void test_affichage_etat(void)
     static serie_t s;
     char ligne[AFF_LIGNE_MAX];
     ser_init(&s, SER_WB09KE);
-    aff_etat(ligne, sizeof ligne, &p, &s);
-    TEST_ASSERT_EQUAL_STRING("RA4E2 injoignable | reçues 0, perdues 0 | CRC 0, COBS 0, port 0 | réémises 0, abandons 0\r\n", ligne);
+    aff_etat(ligne, sizeof ligne, &p, &s, 63U);
+    TEST_ASSERT_EQUAL_STRING("RA4E2 injoignable | reçues 0, perdues 0 | CRC 0, COBS 0, port 0 | réémises 0, abandons 0 | éveillée 6.3 %\r\n", ligne);
 
     telemetrie();
     p.articulaire.etat = 2U;
@@ -490,12 +490,12 @@ static void test_affichage_etat(void)
     s.erreurs = 5U;
     p.reemissions = 6U;
     p.timeouts = 7U;
-    aff_etat(ligne, sizeof ligne, &p, &s);
+    aff_etat(ligne, sizeof ligne, &p, &s, 63U);
     TEST_ASSERT_EQUAL_STRING("RA4E2 ok | MAINTIEN | angles -0.5 123.4 -90.0 0.0 0.7 | pince 100.0 % | reçues 1, perdues 2 | "
-                             "CRC 3, COBS 4, port 5 | réémises 6, abandons 7\r\n",
+                             "CRC 3, COBS 4, port 5 | réémises 6, abandons 7 | éveillée 6.3 %\r\n",
                              ligne);
     p.articulaire.etat = 7U;
-    aff_etat(ligne, sizeof ligne, &p, &s);
+    aff_etat(ligne, sizeof ligne, &p, &s, 63U);
     TEST_ASSERT_NOT_NULL(strstr(ligne, "| ? |"));
 }
 
@@ -515,21 +515,21 @@ static void test_affichage_limites(void)
     p.articulaire.pince = INT16_MIN;
     s.rx.trames_ok = s.rx.erreurs_crc = s.rx.erreurs_cobs = s.erreurs = UINT32_MAX;
     p.trames_perdues = p.reemissions = p.timeouts = UINT32_MAX;
-    aff_etat(ligne, sizeof ligne, &p, &s);
+    aff_etat(ligne, sizeof ligne, &p, &s, 63U);
     TEST_ASSERT_NOT_NULL(strstr(ligne, "-3276.8 -3276.8"));
-    TEST_ASSERT_EQUAL_STRING("abandons 4294967295\r\n", strstr(ligne, "abandons"));
+    TEST_ASSERT_EQUAL_STRING("abandons 4294967295 | éveillée 6.3 %\r\n", strstr(ligne, "abandons"));
     for (size_t taille = 1U; taille < 100U; taille++)
     {
         memset(ligne, 0x55, sizeof ligne);
-        aff_etat(ligne, taille, &p, &s);
+        aff_etat(ligne, taille, &p, &s, 1000U);
         TEST_ASSERT_EQUAL(taille - 1U, strlen(ligne));
         TEST_ASSERT_EQUAL_HEX8(0x55, ligne[taille]);
     }
     memset(ligne, 0x55, sizeof ligne);
-    aff_etat(ligne, 0U, &p, &s);
-    aff_etat(NULL, sizeof ligne, &p, &s);
-    aff_etat(ligne, sizeof ligne, NULL, &s);
-    aff_etat(ligne, sizeof ligne, &p, NULL);
+    aff_etat(ligne, 0U, &p, &s, 0U);
+    aff_etat(NULL, sizeof ligne, &p, &s, 0U);
+    aff_etat(ligne, sizeof ligne, NULL, &s, 0U);
+    aff_etat(ligne, sizeof ligne, &p, NULL, 0U);
     TEST_ASSERT_EQUAL_HEX8(0x55, ligne[0]);
 }
 
