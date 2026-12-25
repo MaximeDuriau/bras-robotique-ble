@@ -194,4 +194,6 @@ Une entrée par séance : ce qui a été fait, les problèmes rencontrés et leu
   - Contrôle électrique de KiCad : 0 erreur. Il n'a pas vu une liaison manquante entre Q3 et la bobine, trouvée en relisant la liste des liaisons.
   - Puces, connecteurs et pièces de puissance comparés à leur fiche : brochages justes. Six connecteurs servos au lieu de trois : à 10 A, trois en portaient 3,3 A chacun pour 3 A admis.
   - Rien n'est fabriqué. À faire avant : mesurer le courant réel des servos.
+- **Pièces 3D du bras** (`hardware/bras-so101`) : les 11 STL officiels du bras suiveur et 2 calibres de servo, disposés sur des plateaux de 256 mm.
+  - Maillages contrôlés sur PC. Rien n'est imprimé : le calibre s'essaie d'abord sur un vrai servo.
 - **Suite** : commander le reste de l'étape 1 (2 × STS3215M 1:345 7,4 V, carte d'adaptation, arrêt d'urgence, analyseur logique).

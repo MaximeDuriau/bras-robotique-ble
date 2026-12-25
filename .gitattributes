@@ -21,3 +21,6 @@
 *.elf  binary
 *.a    binary
 *.bin  binary
+*.stl  binary
+*.STL  binary
+*.3mf  binary
