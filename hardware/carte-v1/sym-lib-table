@@ -1,0 +1,3 @@
+(sym_lib_table (version 7)
+  (lib (name "bras")(type "KiCad")(uri "${KIPRJMOD}/bras.kicad_sym")(options "")(descr "Symboles du projet"))
+)
