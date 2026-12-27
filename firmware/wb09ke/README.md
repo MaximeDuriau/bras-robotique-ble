@@ -66,7 +66,18 @@ Pour le courant (EC-03), il faut un multimètre en mA continu :
 4. Recommence avec `SOMMEIL_ACTIF` à 0 dans `app/sommeil.h` pour voir le gain.
 5. Débranche tout avant de remettre JP2.
 
-Compare les situations avec les mêmes LED allumées : leur courant peut passer par JP2.
+Avec les réglages d'usine, le courant des LED ne passe pas par JP2 (UM3345, figure 8 et pont SB18).
+
+Mesuré le 27/12/2026 (version 0.6.1, multimètre sur le calibre 20 mA, sa précision n'est pas connue) :
+
+| Situation | Avec sommeil | Sans sommeil |
+|---|---|---|
+| Sans client, 30 premières secondes | 2,5 mA | 3,2 mA |
+| Sans client, après 1 minute | 2,5 mA | 3,2 mA |
+| Client connecté, bras arrêté | 2,63 mA | 3,3 mA |
+| Client connecté, bras simulé en mouvement | 2,64 mA | 3,3 mA |
+
+Le sommeil fait gagner environ 0,7 mA, soit à peu près 20 %. Le reste vient de ce qui ne s'arrête pas en mode « Sleep » (radio, horloges, ports série).
 
 ## Contenu
 

@@ -168,7 +168,7 @@ Une entrée par séance : ce qui a été fait, les problèmes rencontrés et leu
   - 6 tests, 11 bugs injectés, tous détectés. Compilé sans avertissement.
   - **Essai sur la carte le 24/12/2026 : réussi.** Processeur éveillé 17 % du temps sans client et 18,5 % avec un client, bras en mouvement compris. Aucune trame perdue, aucune erreur, aucune notification sautée. `STOP` et reconnexion corrects.
   - Vu pendant l'essai : 7 `MOVE_JOINTS` refusés (`HORS_LIMITES`). Les butées de l'interface étaient plus larges que celles de la RA4E2. Interface alignée.
-  - Reste à faire : mesurer le courant (EC-03).
+  - **Courant mesuré le 27/12/2026** (EC-03), multimètre à la place de JP2 : 2,5 mA sans client, 2,63 mA connecté, 2,64 mA bras simulé en mouvement. Sans sommeil : 3,2 mA et 3,3 mA. Gain d'environ 0,7 mA (20 %) : modeste, car le mode « Sleep » n'arrête que le processeur. Descendre plus bas demanderait DEEPSTOP, donc de couper la liaison série.
 - **Watchdog de la WB09KE** (ES-09), version 0.6.0 : si la boucle principale se bloque, la carte redémarre au bout d'une seconde environ.
   - Pas plus court : l'effacement d'une page de la mémoire flash arrête le programme un moment, et le bras n'attend pas ce délai. Sans signe de vie, la RA4E2 l'arrête en 300 ms (ES-02).
   - Il n'est rafraîchi que si l'horloge de 1 ms avance : arrêtée, la boucle tournerait sans plus aucun délai.
