@@ -1,88 +1,68 @@
-# Bras robotique connecté BLE
+# BLE Robotic Arm Controller
 
-[![Tests](https://github.com/MaximeDuriau/bras-robotique-ble/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/MaximeDuriau/bras-robotique-ble/actions/workflows/tests.yml)
+Firmware in C for a 5-axis robotic arm with gripper (SO-ARM101, 6× Feetech STS3215 serial servos), controlled and supervised over Bluetooth Low Energy.
 
-Contrôleur d'un bras robotique **SO-ARM101** à 6 servos série **Feetech STS3215**, écrit en C sur **Renesas RA4E2** (FreeRTOS), piloté et supervisé en **Bluetooth Low Energy** via un **STM32WB09**.
+> **Status: work in progress, honestly.** The full software stack runs on the two real boards, but against a **simulated arm** — no physical servo has been driven yet. Hardware integration (servo bench, calibration, demo) is the next step. Everything below distinguishes what is validated on boards from what is only tested on PC.
 
-> Projet portfolio — statut : **spécifications v0.2** (18/12/2026)
-
-```mermaid
-flowchart LR
-    TEL["Smartphone / PC<br/>appli BLE ou page Web Bluetooth 3D"]
-    WB["NUCLEO-WB09KE<br/>passerelle BLE ⇄ UART"]
-    RA["FPB-RA4E2<br/>trajectoires, cinématique, sécurité<br/>FreeRTOS"]
-    ADP["Carte d'adaptation<br/>half-duplex"]
-    ARM["Bras SO-ARM101<br/>6 × STS3215"]
-    AU["Arrêt d'urgence"]
-
-    TEL <-->|BLE| WB
-    WB <-->|"UART 115 200"| RA
-    RA <-->|"UART 1 Mbit/s"| ADP
-    ADP <-->|"bus série"| ARM
-    AU -.->|"coupe l'alim"| ARM
-```
-
-## Ce que le projet démontre
-
-- **C embarqué sans Arduino**, sur deux écosystèmes professionnels (Renesas FSP, STM32Cube)
-- **Pilote de bus série half-duplex** écrit de zéro (protocole Feetech à 1 Mbit/s), vérifié à l'analyseur logique
-- **Temps réel** : cycle de commande à 100 Hz sous FreeRTOS, période, gigue et occupation du bus mesurées
-- **Robotique** : cinématique directe et inverse analytique, trajectoires synchronisées sans à-coup, ligne droite cartésienne, apprentissage et rejeu
-- **Protocole inter-microcontrôleurs** conçu de zéro : COBS, CRC-16, acquittements, heartbeat
-- **Bluetooth Low Energy** : service GATT personnalisé, pilotage à homme mort, appairage sécurisé, page web 3D
-- **Sûreté de fonctionnement** : machine à états, détection de collision, arrêt contrôlé qui tient la position, arrêt d'urgence matériel, watchdog
-- **Qualité logicielle** : logique testée sur PC (Unity), intégration continue, analyse statique
-
-## Documentation
-
-| Document | Contenu |
-|---|---|
-| [01 — Cahier des charges](docs/01-cahier-des-charges.md) | Objectifs, exigences numérotées, scénario de démo, points ouverts |
-| [02 — Architecture](docs/02-architecture.md) | Rôles des cartes, tâches FreeRTOS, cycle de commande, machine à états, défauts |
-| [03 — Protocole UART](docs/03-protocole-uart.md) | Liaison WB09KE ⇄ RA4E2 : trames, messages, codes d'erreur, vecteurs de test |
-| [04 — Service BLE](docs/04-service-ble.md) | GAP, service GATT et UUID, sécurité, page Web Bluetooth |
-| [05 — Matériel et câblage](docs/05-materiel-cablage.md) | Liste du matériel, alimentation, arrêt d'urgence, signaux, calculs |
-| [06 — Plan de développement](docs/06-plan-de-developpement.md) | Phases, tâches, critères de fin, livrables portfolio |
-| [07 — Bus des servos](docs/07-bus-servos.md) | Protocole Feetech, half-duplex, registres, budget temporel |
-| [08 — Cinématique et trajectoires](docs/08-cinematique-trajectoires.md) | Modèle du bras, cinématique directe et inverse, profils, calibrage |
-| [Fiche d'achats](docs/fiche-achats.md) | Quoi acheter, quoi vérifier, où acheter, contrôles à la réception |
-
-## Arborescence
+## Architecture
 
 ```
-bras-robotique-ble/
-├── .github/workflows/      Tests, couverture et analyse statique à chaque push
-├── docs/                   Spécifications, mesures, journal
-├── firmware/
-│   ├── common/             Code partagé (CRC-16, COBS, messages) — testé sur PC
-│   ├── ra4e2/              Projet e² studio + FSP + FreeRTOS
-│   └── wb09ke/             Projet STM32CubeIDE + STM32CubeWB0
-├── tests/                  Tests unitaires sur PC (Unity + CMake)
-├── tools/
-│   ├── servo-setup/        Script Python : ID et calibrage des servos
-│   ├── web-dashboard/      Interface de pilotage (interface.cmd)
-│   └── plot/               Scripts Python de tracé des mesures
-└── hardware/               Schéma de câblage, puis shield KiCad
+PC / smartphone (Web Bluetooth)
+        │  BLE, custom GATT service
+NUCLEO-WB09KE (STM32, Cortex-M0+) — BLE ⇄ UART gateway, no authority over the arm
+        │  UART 115200, COBS + CRC-16, ACK/retry, heartbeat
+FPB-RA4E2 (Renesas, Cortex-M33, FreeRTOS) — sole authority: trajectories, kinematics, safety
+        │  UART 1 Mbit/s, half-duplex
+6× STS3215 servos on a single-wire TTL bus, 7.4 V rail cut by a hardware e-stop
 ```
 
-## Tests
+A dependency-free Web Bluetooth interface (WebGL2 3D view) drives the arm from a PC, with a simulation mode that needs no hardware.
 
-```
-cmake -S tests -B tests/build -G "MinGW Makefiles"
+## Design principles
+
+- **Single authority**: only the RA4E2 commands the servos; the BLE client and gateway are never trusted.
+- **Safe state = stop and hold position** (cutting torque would drop the arm); torque is cut only on request or by the hardware e-stop.
+- **Refuse, never clamp**: out-of-limit or unreachable targets return an error code.
+- **No automatic restart** after a fault: explicit acknowledgement is mandatory.
+- **Hardware-independent logic**: frames, trajectories, kinematics, state machine and fault handling call neither FSP nor HAL, and are unit-tested on PC.
+- C11, no Arduino, no dynamic allocation after init, fixed-width types.
+
+## What works today (on the real boards, simulated arm)
+
+- 100 Hz control loop under FreeRTOS (command / supervision / link / measurement / console tasks)
+- Quintic joint trajectories, straight-line Cartesian moves with analytic inverse kinematics, dead-man jog, teach-and-replay sequences (4 × 32 points), STOP that decelerates along the planned path
+- Safety state machine with collision, overload, overheat, undervoltage, silent-servo, link-loss and BLE-client-loss detection
+- BLE pairing with 6-digit code (LE Secure Connections), presence watchdog: closing the browser stops the arm
+- Settings persisted in data flash, restored after power loss
+- Servo bus loopback validated: 50/50 frames intact
+
+## Measured on hardware
+
+| Metric | Result | Target |
+|---|---|---|
+| Control cycle period | 9 980–10 020 µs | 10 000 ± 100 µs |
+| Skipped cycles | 0 / 70 034 | 0 |
+| Inverse kinematics, worst case | 49–51 µs | < 200 µs |
+| Link task lock hold | ≤ 37 µs (2.5 ms before fix) | < 100 µs |
+
+## Tests & CI
+
+- **616 unit tests** (Unity + CMake) on PC, hardened by deliberate bug injection
+- GitHub Actions on every push: tests with sanitizers, ≥ 95 % coverage, cppcheck, both firmwares build
+
+```bash
+cmake -S tests -B tests/build
 cmake --build tests/build
 ctest --test-dir tests/build --output-on-failure
 ```
 
-## Avancement
+## Roadmap
 
-- [x] Spécifications v0.2 (bras robotique)
-- [x] CRC-16 et COBS, 25 tests unitaires, couverture 100 %
-- [ ] Phase 0 — Mise en place (outils, blinky sur les deux cartes, montage du bras)
-- [ ] Phase 1 — Bus servos et mouvements articulaires → `v1.0`
-- [ ] Phase 2 — Cinématique et séquences → `v2.0`
-- [ ] Phase 3 — Connexion BLE → `v3.0`
-- [ ] Phase 4 — Robustesse et finitions → `v4.0`
+1. Servo test bench: 2 servos, adapter board, e-stop, logic analyser
+2. Confirm STS3215 registers/frames on real hardware, measure the bus
+3. Measure real servo current before fabricating the V1 power board (KiCad, 24 V in → 7.4 V / 10 A)
+4. Print and assemble the arm, calibrate, film the demo
 
-## Licence
+## Documentation
 
-[MIT](LICENSE). Unity (tests) est distribué sous sa propre licence MIT, dans [`tests/vendor/unity/`](tests/vendor/unity/). La pile Bluetooth de ST garde la licence de ST, pas MIT : [`firmware/wb09ke/st/`](firmware/wb09ke/st/README.md).
+Project documentation and code comments are in French (`docs/`): requirements, architecture, UART protocol, BLE service, wiring, development plan, servo bus, kinematics, and a development journal.
