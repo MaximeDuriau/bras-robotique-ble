@@ -10,16 +10,18 @@ Sans le lanceur (autre système, Android) : `python -m http.server 8790 --bind 1
 
 ## Utiliser
 
+L'interface est en anglais.
+
 | Onglet | Pour |
 |---|---|
-| **Manuel** | Déplacer l'outil ou une articulation tant qu'un bouton est appuyé. Clavier : flèches (x, y), Page préc. et Page suiv. (z) |
-| **Position** | Viser avec la poignée 3D, les coordonnées ou les curseurs. Le bras visé apparaît en bleu ; sur chaque curseur, le repère orange est l'angle réel et le trait bleu le chemin à faire ; rien ne bouge avant « Aller » |
-| **Programmes** | Enregistrer et relire les 4 séquences du bras ; garder des positions sur le PC |
-| **Réglages** | Vitesses et seuils du bras, versions des cartes, incidents simulés |
+| **Manual** | Déplacer l'outil ou une articulation tant qu'un bouton est appuyé. Clavier : flèches (x, y), Page préc. et Page suiv. (z) |
+| **Position** | Viser avec la poignée 3D, les coordonnées ou les curseurs. Le bras visé apparaît en bleu ; sur chaque curseur, le repère orange est l'angle réel et le trait bleu le chemin à faire ; rien ne bouge avant « Go » |
+| **Programs** | Enregistrer et relire les 4 séquences du bras ; garder des positions sur le PC |
+| **Settings** | Vitesses et seuils du bras, versions des cartes, incidents simulés |
 
-**Enregistrer**, sous la vue 3D, garde les angles et les mesures dans un fichier CSV (Téléchargements), 10 minutes au plus. Il s'arrête et se garde tout seul si la connexion est coupée, mais **fermer la fenêtre le perd**.
+**Record**, sous la vue 3D, garde les angles et les mesures dans un fichier CSV (Téléchargements), 10 minutes au plus. Il s'arrête et se garde tout seul si la connexion est coupée, mais **fermer la fenêtre le perd**.
 
-`STOP`, ou la touche **Échap**, ralentit le bras puis le tient en position. ⚠ Ce n'est pas un arrêt d'urgence : seul le bouton qui coupe l'alimentation l'est.
+`STOP`, ou la touche **Échap** (Esc), ralentit le bras puis le tient en position. ⚠ Ce n'est pas un arrêt d'urgence : seul le bouton qui coupe l'alimentation l'est.
 
 ## Organisation
 

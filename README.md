@@ -16,7 +16,7 @@ FPB-RA4E2 (Renesas, Cortex-M33, FreeRTOS) — sole authority: trajectories, kine
 6× STS3215 servos on a single-wire TTL bus, 7.4 V rail cut by a hardware e-stop
 ```
 
-A dependency-free Web Bluetooth interface (WebGL2 3D view) drives the arm from a PC, with a simulation mode that needs no hardware.
+A dependency-free Web Bluetooth interface (WebGL2 3D view) drives the arm from a PC, with a simulation mode that needs no hardware. Moves can be recorded to CSV and plotted (`tools/plot`).
 
 ## Design principles
 

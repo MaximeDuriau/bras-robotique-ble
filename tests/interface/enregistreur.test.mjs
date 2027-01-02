@@ -7,9 +7,9 @@ import test from 'node:test';
 const code = readFileSync(new URL('../../tools/web-dashboard/enregistreur.js', import.meta.url), 'utf8');
 const { Enregistreur, COLONNES } = await import(`data:text/javascript,${encodeURIComponent(code)}`);
 
-const ETATS = ['Initialisation', 'Relâché', 'Maintien', 'Mouvement'];
+const ETATS = ['Starting', 'Released', 'Holding', 'Moving'];
 const POSE = { x: 297.004, y: -0.5, z: 108.69 };
-const TRAJET = { type: 'articulaire', angles: [1, 2, 3, 4, 5], pose: { x: 10, y: 20, z: 30 }, dureeMs: 1234.6 };
+const TRAJET = { type: 'joint', angles: [1, 2, 3, 4, 5], pose: { x: 10, y: 20, z: 30 }, dureeMs: 1234.6 };
 const telemetrie = (horodatage, plus = {}) => ({
   horodatage, angles: [-0.1, 70, -130, 60, 0], pince: 12.5, etat: 2, defauts: 0, pointCourant: 255, ...plus,
 });
@@ -28,23 +28,23 @@ test('une ligne par mesure, à la virgule décimale', () => {
   e.articulaire(telemetrie(1000), POSE);
   e.articulaire(telemetrie(1050, { etat: 3, pointCourant: 0 }), POSE);
   const { titre, lignes: [a, b] } = relire(e);
-  assert.deepEqual(titre.slice(0, 2), ['# Bras robotique', 'simulation']);
-  assert.equal(a.t_s, '0,000');
-  assert.equal(b.t_s, '0,050');
+  assert.deepEqual(titre.slice(0, 2), ['# Robot arm', 'simulation']);
+  assert.equal(a.time_s, '0,000');
+  assert.equal(b.time_s, '0,050');
   assert.equal(a.base_deg, '-0,1');
-  assert.equal(a.rotation_deg, '0,0');
-  assert.equal(a.pince_pct, '12,5');
+  assert.equal(a.wrist_roll_deg, '0,0');
+  assert.equal(a.gripper_pct, '12,5');
   assert.equal(a.x_mm, '297,00');
-  assert.deepEqual([a.etat, a.point, b.etat, b.point], ['Maintien', '', 'Mouvement', '1']);
+  assert.deepEqual([a.state, a.point, b.state, b.point], ['Holding', '', 'Moving', '1']);
   assert.equal(e.csv()[0], '\ufeff');
-  assert.equal(e.nomFichier, 'bras_2027-01-02_09h05m07.csv');
+  assert.equal(e.nomFichier, 'arm_2027-01-02_09-05-07.csv');
 });
 
 test("l'horodatage 16 bits repasse par zéro", () => {
   const e = nouveau();
   e.articulaire(telemetrie(65500), POSE);
   assert.equal(e.articulaire(telemetrie(14), POSE), null);
-  assert.equal(relire(e).lignes[1].t_s, '0,050');
+  assert.equal(relire(e).lignes[1].time_s, '0,050');
 });
 
 test('un trou trop long arrête, sans ajouter la mesure', () => {
@@ -65,15 +65,15 @@ test('arrêt à 10 minutes', () => {
 
 test('ordres et mesures électriques : une seule fois, sur la ligne qui suit', () => {
   const e = nouveau();
-  e.ordre('Aller ; "là"\n', TRAJET);
-  e.ordre('Pince à 80 %');
+  e.ordre('Go ; "there"\n', TRAJET);
+  e.ordre('Gripper to 80%');
   e.pose({ tensionMv: 7412, courantMa: 350, temperatureMax: 31, chargeMax: 0 });
   e.articulaire(telemetrie(0), POSE);
   e.articulaire(telemetrie(50), POSE);
   const [a, b] = relire(e).lignes;
-  assert.match(a.ordre, /^Aller\s+là\s+\+ Pince à 80 %$/);
-  assert.deepEqual([a.trajet, a.arrivee_base_deg, a.arrivee_rotation_deg, a.arrivee_z_mm, a.duree_ms],
-    ['articulaire', '1,0', '5,0', '30,00', '1235']);
-  assert.deepEqual([a.tension_V, a.courant_A, a.temperature_C, a.charge_pct], ['7,412', '0,350', '31', '0']);
-  for (const c of ['ordre', 'trajet', 'arrivee_base_deg', 'duree_ms', 'tension_V', 'charge_pct']) assert.equal(b[c], '', c);
+  assert.match(a.command, /^Go\s+there\s+\+ Gripper to 80%$/);
+  assert.deepEqual([a.path, a.target_base_deg, a.target_wrist_roll_deg, a.target_z_mm, a.duration_ms],
+    ['joint', '1,0', '5,0', '30,00', '1235']);
+  assert.deepEqual([a.voltage_V, a.current_A, a.temperature_C, a.load_pct], ['7,412', '0,350', '31', '0']);
+  for (const c of ['command', 'path', 'target_base_deg', 'duration_ms', 'voltage_V', 'load_pct']) assert.equal(b[c], '', c);
 });

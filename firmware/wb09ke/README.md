@@ -43,7 +43,7 @@ Seul un appareil autorisé peut commander le bras. La première fois :
 
 1. Ouvre `tools\console\passerelle.cmd` : c'est là que le code s'affichera.
 2. Garde **B2** enfoncé 2 secondes. La LED bleue clignote vite, pendant 30 s.
-3. Double-clique sur `tools\interface.cmd`, clique sur « Connecter en Bluetooth » et choisis `ArmCtrl`.
+3. Double-clique sur `tools\interface.cmd`, clique sur « Connect over Bluetooth » et choisis `ArmCtrl`.
 4. Tape le code à 6 chiffres dans la fenêtre qui s'ouvre. Si aucune ne s'ouvre, ajoute `ArmCtrl` dans les réglages Bluetooth de Windows, puis reconnecte-toi depuis l'interface.
 
 Les fois suivantes, l'étape 3 suffit, même après une coupure de courant. « N'est plus autorisé ici » : supprime `ArmCtrl` des réglages Bluetooth de l'appareil et recommence.

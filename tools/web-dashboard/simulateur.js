@@ -38,7 +38,7 @@ export class SimulateurBras {
   }
 
   get nom() {
-    return 'simulateur';
+    return 'simulator';
   }
 
   reinitialiser() {
@@ -89,15 +89,15 @@ export class SimulateurBras {
       case 'pince':
         return P.vue(P.encoderPince(this.pinceCible));
       default:
-        throw new Error(`Caractéristique non lisible : ${nom}`);
+        throw new Error(`Characteristic not readable: ${nom}`);
     }
   }
 
   async ecrire(nom, octets) {
     const dv = P.vue(octets);
-    if (!(nom in LONGUEURS)) throw new Error(`Caractéristique non inscriptible : ${nom}`);
+    if (!(nom in LONGUEURS)) throw new Error(`Characteristic not writable: ${nom}`);
     // Comme la WB09KE : une mauvaise longueur est refusée au niveau ATT (doc 04 § 2.1).
-    if (dv.byteLength !== LONGUEURS[nom]) throw new Error('Longueur invalide (erreur ATT 0x0D)');
+    if (dv.byteLength !== LONGUEURS[nom]) throw new Error('Invalid length (ATT error 0x0D)');
     if (nom === 'commande' && dv.getUint8(0) === COMMANDE.PRESENCE) return; // reste sur la WB09KE
     this.dernierStatut = this.traiter(nom, dv);
     if (nom !== 'jog') this.source = 2;

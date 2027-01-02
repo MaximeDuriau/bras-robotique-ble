@@ -32,7 +32,7 @@ class Serveur(http.server.ThreadingHTTPServer):
 
 
 def erreur(texte):
-    ctypes.windll.user32.MessageBoxW(None, texte, "Pilotage du bras", 0x10)
+    ctypes.windll.user32.MessageBoxW(None, texte, "Robot arm control", 0x10)
     sys.exit(1)
 
 
@@ -49,7 +49,7 @@ def navigateur():
 def deja_servie():
     try:
         with urllib.request.urlopen(ADRESSE, timeout=2) as reponse:
-            return b"Pilotage du bras" in reponse.read(4096)
+            return b"Robot arm control" in reponse.read(4096)
     except OSError:
         return False
 
@@ -57,14 +57,14 @@ def deja_servie():
 def main():
     exe = navigateur()
     if exe is None:
-        erreur("Edge ou Chrome est nécessaire pour le Bluetooth.")
+        erreur("Edge or Chrome is required for Bluetooth.")
     serveur = None
     try:
         serveur = Serveur(("127.0.0.1", PORT), functools.partial(Fichiers, directory=str(PAGE)))
         threading.Thread(target=serveur.serve_forever, daemon=True).start()
     except OSError:
         if not deja_servie():
-            erreur(f"Le port {PORT} est déjà pris par un autre programme.")
+            erreur(f"Port {PORT} is already used by another program.")
     # Profil à part : la fenêtre a son propre processus, dont on attend la fin.
     profil = pathlib.Path(os.environ["LOCALAPPDATA"], "BrasRobotique", "navigateur")
     subprocess.run([str(exe), f"--app={ADRESSE}", f"--user-data-dir={profil}", "--window-size=1440,900",

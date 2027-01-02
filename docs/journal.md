@@ -209,4 +209,5 @@ Une entrée par séance : ce qui a été fait, les problèmes rencontrés et leu
   - Le bras n'envoie pas sa consigne : le trajet prévu est recalculé sur le PC avec le profil du firmware. L'instant du départ est ajusté à 50 ms près, donc un retard plus court ne se voit pas.
   - Essayé avec le bras simulé de l'interface : mesure et trajet prévu superposés à 0,1° près. Reste à essayer avec les deux cartes.
   - 26 bugs injectés, tous détectés après le renfort de trois tests.
+- **Anglais** (02/01/2027) : les textes de l'interface, des courbes et du CSV sont en anglais, pour le portfolio. Ensuite les documents d'architecture, de protocole et de Bluetooth ; le code existant petit à petit ; ce journal reste en français.
 - **Suite** : commander le reste de l'étape 1 (2 × STS3215M 1:345 7,4 V, carte d'adaptation, arrêt d'urgence, analyseur logique).

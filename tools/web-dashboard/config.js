@@ -35,13 +35,13 @@ export const BUTEES = [
   { min: -150, max: 150 },
 ];
 
-export const NOMS_ARTICULATIONS = ['Base', 'Épaule', 'Coude', 'Poignet (flexion)', 'Poignet (rotation)'];
+export const NOMS_ARTICULATIONS = ['Base', 'Shoulder', 'Elbow', 'Wrist (flex)', 'Wrist (roll)'];
 
 // Position de repos : bras replié, outil horizontal (q2 + q3 + q4 = 0).
 export const POSITION_REPOS = [0, 70, -130, 60, 0];
 
 export const ETAT = { INIT: 0, RELACHE: 1, MAINTIEN: 2, MOUVEMENT: 3, MANUEL: 4, ARRET_CONTROLE: 5, DEFAUT: 6 };
-export const NOMS_ETATS = ['Initialisation', 'Relâché', 'Maintien', 'Mouvement', 'Manuel', 'Arrêt contrôlé', 'Défaut'];
+export const NOMS_ETATS = ['Starting', 'Released', 'Holding', 'Moving', 'Manual', 'Stopping', 'Fault'];
 
 // Numéros de bit du champ « defauts » (doc 02 § 6).
 export const DEFAUT = {
@@ -49,8 +49,8 @@ export const DEFAUT = {
   ARRET_URGENCE: 6, LIAISON_PERDUE: 7, CLIENT_BLE_PERDU: 8, RESET_WATCHDOG: 9, SURINTENSITE: 10,
 };
 export const NOMS_DEFAUTS = [
-  'Collision', 'Surcharge', 'Surchauffe', 'Sous-tension', 'Servo muet', 'Erreur servo',
-  "Arrêt d'urgence", 'Liaison perdue', 'Client BLE perdu', 'Reset watchdog', 'Surintensité',
+  'Collision', 'Overload', 'Overheating', 'Undervoltage', 'Silent servo', 'Servo error',
+  'Emergency stop', 'Link lost', 'BLE client lost', 'Watchdog reset', 'Overcurrent',
 ];
 
 // Codes de statut d'une commande (doc 03 § 6).
@@ -58,12 +58,12 @@ export const STATUT = {
   OK: 0, TYPE_INCONNU: 1, LONGUEUR_INVALIDE: 2, HORS_LIMITES: 3, REFUSE_ETAT: 4, ERREUR_INTERNE: 5, HORS_ATTEINTE: 6,
 };
 export const NOMS_STATUTS = [
-  'OK', 'Type inconnu', 'Longueur invalide', 'Hors limites', "Refusée dans l'état actuel", 'Erreur interne', "Hors d'atteinte",
+  'OK', 'Unknown type', 'Invalid length', 'Out of limits', 'Not allowed in the current state', 'Internal error', 'Out of reach',
 ];
 
-export const NOMS_PASSERELLE = ['OK', 'Contrôleur injoignable', 'Contrôleur redémarré', 'Commande non acquittée'];
-export const NOMS_SOURCES = ['Aucune', 'Console', 'Liaison BLE'];
-export const NOMS_CAUSES_RESET = { 0: 'mise sous tension', 1: 'watchdog', 2: 'logiciel', 3: 'broche reset', 4: 'plantage du processeur', 255: 'inconnue' };
+export const NOMS_PASSERELLE = ['OK', 'Controller unreachable', 'Controller restarted', 'Command not acknowledged'];
+export const NOMS_SOURCES = ['None', 'Console', 'BLE link'];
+export const NOMS_CAUSES_RESET = { 0: 'power-on', 1: 'watchdog', 2: 'software', 3: 'reset pin', 4: 'processor crash', 255: 'unknown' };
 
 // Valeurs de la caractéristique « Commande système » (doc 04 § 2).
 export const COMMANDE = { ACQUITTER: 1, SAUVEGARDER: 2, STOP: 3, HOME: 4, PRESENCE: 5 };

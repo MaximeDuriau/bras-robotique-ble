@@ -132,7 +132,7 @@ const OMBRES = 24;
 export class Rendu {
   constructor(canvas) {
     const gl = canvas.getContext('webgl2', { antialias: true, stencil: true, alpha: false });
-    if (!gl) throw new Error('WebGL2 indisponible sur ce PC');
+    if (!gl) throw new Error('WebGL2 is not available on this PC');
     this.gl = gl;
     this.volume = this.programme(VS_VOLUME, FS_VOLUME);
     this.sol = this.programme(VS_SOL, FS_SOL);

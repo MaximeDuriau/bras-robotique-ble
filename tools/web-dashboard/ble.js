@@ -11,7 +11,7 @@ const NOTIFICATIONS = ['telemArticulaire', 'telemPose', 'statutPasserelle'];
 /** Le bras n'accepte pas les commandes de cet appareil (ESB-01). */
 export class NonAutorise extends Error {
   constructor() {
-    super("cet appareil n'est pas autorisé");
+    super('this device is not authorised');
     this.name = 'NonAutorise';
   }
 }
@@ -95,7 +95,7 @@ export class TransportBle {
   enFile(operation) {
     const { serie } = this;
     const resultat = this.file.then(() => {
-      if (serie !== this.serie) throw new Error('annulé par STOP');
+      if (serie !== this.serie) throw new Error('cancelled by STOP');
       return operation();
     });
     this.file = resultat.catch(() => {});
@@ -104,7 +104,7 @@ export class TransportBle {
 
   caracteristique(nom) {
     const c = this.caracteristiques[nom];
-    if (!c) throw new Error(`Caractéristique absente sur le bras : ${nom}`);
+    if (!c) throw new Error(`Characteristic missing on the arm: ${nom}`);
     return c;
   }
 

@@ -8,7 +8,7 @@ const LE = true;
 
 function verifierEntier(valeur, min, max, nom) {
   if (!Number.isInteger(valeur) || valeur < min || valeur > max) {
-    throw new RangeError(`${nom} hors limites : ${valeur} (attendu de ${min} à ${max})`);
+    throw new RangeError(`${nom} out of range: ${valeur} (expected ${min} to ${max})`);
   }
   return valeur;
 }
@@ -27,12 +27,12 @@ export function vue(donnees) {
   if (donnees instanceof DataView) return donnees;
   if (donnees instanceof Uint8Array) return new DataView(donnees.buffer, donnees.byteOffset, donnees.byteLength);
   if (donnees instanceof ArrayBuffer) return new DataView(donnees);
-  throw new TypeError('Données binaires attendues');
+  throw new TypeError('Binary data expected');
 }
 
 function verifierLongueur(dv, attendue, nom) {
   if (dv.byteLength < attendue) {
-    throw new RangeError(`${nom} : ${dv.byteLength} octet(s) reçu(s), ${attendue} attendu(s)`);
+    throw new RangeError(`${nom}: ${dv.byteLength} byte(s) received, ${attendue} expected`);
   }
 }
 
@@ -47,27 +47,27 @@ export function enHexa(donnees) {
 // --- Commandes (page → bras) -------------------------------------------------
 
 export const encoderMode = (mode) => Uint8Array.of(u8(mode, 'mode'));
-export const encoderCommande = (code) => Uint8Array.of(u8(code, 'commande'));
-export const encoderSequence = (action, numero) => Uint8Array.of(u8(action, 'action'), u8(numero, 'numéro'));
+export const encoderCommande = (code) => Uint8Array.of(u8(code, 'command'));
+export const encoderSequence = (action, numero) => Uint8Array.of(u8(action, 'action'), u8(numero, 'number'));
 
 /** Pince : ouverture en %, de 0 (fermée) à 100 (ouverte). */
 export function encoderPince(pourcent) {
   const [octets, dv] = nouveau(2);
-  dv.setInt16(0, i16(dixiemes(pourcent), 'pince'), LE);
+  dv.setInt16(0, i16(dixiemes(pourcent), 'gripper'), LE);
   return octets;
 }
 export function decoderPince(donnees) {
   const dv = vue(donnees);
-  verifierLongueur(dv, 2, 'pince');
+  verifierLongueur(dv, 2, 'gripper');
   return dv.getInt16(0, LE) / 10;
 }
 
 /** cible_articulaire (12 octets) : 5 angles en degrés, durée en ms (0 = la plus courte). */
 export function encoderCibleArticulaire(angles, dureeMs) {
-  if (angles.length !== 5) throw new RangeError('5 angles attendus');
+  if (angles.length !== 5) throw new RangeError('5 angles expected');
   const [octets, dv] = nouveau(12);
   angles.forEach((angle, i) => dv.setInt16(2 * i, i16(dixiemes(angle), `angle ${i + 1}`), LE));
-  dv.setUint16(10, u16(Math.round(dureeMs), 'durée'), LE);
+  dv.setUint16(10, u16(Math.round(dureeMs), 'duration'), LE);
   return octets;
 }
 export function decoderCibleArticulaire(donnees) {
@@ -83,9 +83,9 @@ export function encoderCiblePose(pose, dureeMs, ligneDroite) {
   dv.setInt16(0, i16(Math.round(pose.x), 'x'), LE);
   dv.setInt16(2, i16(Math.round(pose.y), 'y'), LE);
   dv.setInt16(4, i16(Math.round(pose.z), 'z'), LE);
-  dv.setInt16(6, i16(dixiemes(pose.tangage), 'tangage'), LE);
-  dv.setInt16(8, i16(dixiemes(pose.roulis), 'roulis'), LE);
-  dv.setUint16(10, u16(Math.round(dureeMs), 'durée'), LE);
+  dv.setInt16(6, i16(dixiemes(pose.tangage), 'pitch'), LE);
+  dv.setInt16(8, i16(dixiemes(pose.roulis), 'roll'), LE);
+  dv.setUint16(10, u16(Math.round(dureeMs), 'duration'), LE);
   dv.setUint8(12, ligneDroite ? 1 : 0);
   return octets;
 }
@@ -108,9 +108,9 @@ export function decoderCiblePose(donnees) {
 /** JOG (4 octets) : repère 0 = articulaire / 1 = cartésien, axe, vitesse brute (0,1°/s ou mm/s). */
 export function encoderJog(repere, axe, vitesse) {
   const [octets, dv] = nouveau(4);
-  dv.setUint8(0, u8(repere, 'repère'));
-  dv.setUint8(1, u8(axe, 'axe'));
-  dv.setInt16(2, i16(Math.round(vitesse), 'vitesse'), LE);
+  dv.setUint8(0, u8(repere, 'frame'));
+  dv.setUint8(1, u8(axe, 'axis'));
+  dv.setInt16(2, i16(Math.round(vitesse), 'speed'), LE);
   return octets;
 }
 export function decoderJog(donnees) {
@@ -153,9 +153,9 @@ export function encoderTelemetrieArticulaire(t) {
   const [octets, dv] = nouveau(20);
   dv.setUint16(0, t.horodatage & 0xffff, LE);
   t.angles.forEach((angle, i) => dv.setInt16(2 + 2 * i, i16(dixiemes(angle), `angle ${i + 1}`), LE));
-  dv.setInt16(12, i16(dixiemes(t.pince), 'pince'), LE);
-  dv.setUint8(14, u8(t.etat, 'état'));
-  dv.setUint16(15, u16(t.defauts, 'défauts'), LE);
+  dv.setInt16(12, i16(dixiemes(t.pince), 'gripper'), LE);
+  dv.setUint8(14, u8(t.etat, 'state'));
+  dv.setUint16(15, u16(t.defauts, 'faults'), LE);
   dv.setUint8(17, u8(t.dernierStatut, 'dernier_statut'));
   dv.setUint8(18, u8(t.pointCourant, 'point_courant'));
   dv.setUint8(19, u8(t.source, 'source'));
@@ -183,10 +183,10 @@ export function encoderTelemetriePose(t) {
   dv.setInt16(2, i16(Math.round(t.x), 'x'), LE);
   dv.setInt16(4, i16(Math.round(t.y), 'y'), LE);
   dv.setInt16(6, i16(Math.round(t.z), 'z'), LE);
-  dv.setInt16(8, i16(dixiemes(t.tangage), 'tangage'), LE);
-  dv.setInt16(10, i16(dixiemes(t.roulis), 'roulis'), LE);
-  dv.setUint16(12, u16(Math.round(t.tensionMv), 'tension'), LE);
-  dv.setUint16(14, u16(Math.round(t.courantMa), 'courant'), LE);
+  dv.setInt16(8, i16(dixiemes(t.tangage), 'pitch'), LE);
+  dv.setInt16(10, i16(dixiemes(t.roulis), 'roll'), LE);
+  dv.setUint16(12, u16(Math.round(t.tensionMv), 'voltage'), LE);
+  dv.setUint16(14, u16(Math.round(t.courantMa), 'current'), LE);
   dv.setUint8(16, u8(Math.round(t.temperatureMax), 'temperature_max'));
   dv.setUint8(17, u8(Math.round(t.chargeMax), 'charge_max'));
   dv.setUint8(18, u8(t.servoChargeMax, 'servo_charge_max'));

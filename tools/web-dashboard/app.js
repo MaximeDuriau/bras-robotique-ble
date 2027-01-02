@@ -21,9 +21,9 @@ const creer = (balise, proprietes = {}, ...enfants) => {
 };
 const nombre = (v, decimales = 0) => {
   const t = v.toFixed(decimales);
-  return (Number(t) === 0 ? t.replace('-', '') : t).replace('.', ',').replace('-', '−');
+  return (Number(t) === 0 ? t.replace('-', '') : t).replace('-', '−');
 };
-const NOMS_COURTS = ['Base', 'Épaule', 'Coude', 'Flexion', 'Rotation'];
+const NOMS_COURTS = ['Base', 'Shoulder', 'Elbow', 'Wrist flex', 'Wrist roll'];
 const MUET_MS = 600; // la télémétrie arrive toutes les 50 ms
 
 let transport = null;
@@ -44,14 +44,14 @@ function memoire(cle, defaut) {
   try { return JSON.parse(localStorage.getItem(cle)) ?? defaut; } catch { return defaut; }
 }
 function memoriser(cle, valeur) {
-  try { localStorage.setItem(cle, JSON.stringify(valeur)); } catch { journal('Mémoire du navigateur indisponible', true); }
+  try { localStorage.setItem(cle, JSON.stringify(valeur)); } catch { journal('Browser storage is not available', true); }
 }
 
 // --- Journal et dialogue ----------------------------------------------------------
 
 function journal(texte, erreur = false) {
   const ligne = creer('li', { className: erreur ? 'erreur' : '' },
-    creer('time', { textContent: new Date().toLocaleTimeString('fr-FR') }), creer('span', { textContent: texte }));
+    creer('time', { textContent: new Date().toLocaleTimeString('en-GB') }), creer('span', { textContent: texte }));
   $('journal').prepend(ligne);
   while ($('journal').children.length > 200) $('journal').lastChild.remove();
   return ligne;
@@ -81,26 +81,26 @@ async function commander(nom, fabriquer, description, options, trajet) {
     const octets = fabriquer();
     enregistreur?.ordre(description, trajet); // avant l'envoi : en Bluetooth, le bras part avant la réponse
     await transport.ecrire(nom, octets, options);
-    journal(description).title = `Octets envoyés : ${P.enHexa(octets)}`;
+    journal(description).title = `Bytes sent: ${P.enHexa(octets)}`;
     return true;
   } catch (e) {
-    journal(`${description} : ${e.message}`, true);
-    enregistreur?.ordre(`${description} : échec de l'envoi`);
+    journal(`${description}: ${e.message}`, true);
+    enregistreur?.ordre(`${description}: sending failed`);
     return false;
   }
 }
 
 /** Pourquoi une action est impossible maintenant, ou null si elle est possible. */
 function empechement(action) {
-  if (!transport) return 'Aucun bras connecté.';
-  if (fige()) return 'Le bras ne donne plus de nouvelles.';
+  if (!transport) return 'No arm connected.';
+  if (fige()) return 'The arm has stopped responding.';
   const e = mesure.etat;
-  if (e === ETAT.INIT) return 'Le bras démarre.';
-  if (e === ETAT.DEFAUT) return "Acquitte d'abord le défaut.";
-  if (e === ETAT.RELACHE) return "Active d'abord le couple.";
+  if (e === ETAT.INIT) return 'The arm is starting.';
+  if (e === ETAT.DEFAUT) return 'Clear the fault first.';
+  if (e === ETAT.RELACHE) return 'Enable torque first.';
   if (action === 'pince' || e === ETAT.MAINTIEN) return null;
   if (action === 'jog' && e === ETAT.MANUEL) return null;
-  return 'Le bras est déjà en mouvement.';
+  return 'The arm is already moving.';
 }
 
 const fige = () => !mesure || passerelle === 1 || performance.now() - recueMs > MUET_MS;
@@ -124,9 +124,9 @@ async function connecter(nouveau) {
     // NotFoundError : l'utilisateur a fermé la fenêtre de choix, ce n'est pas une panne.
     if (e.name !== 'NotFoundError') {
       $('accueil-erreur').textContent = e instanceof NonAutorise
-        ? "Cet appareil n'est pas encore autorisé à piloter le bras. Sur la Nucleo, garde le bouton B2 enfoncé 2 secondes, puis reconnecte-toi et tape le code affiché par passerelle.cmd. Si aucune fenêtre ne demande le code, ajoute ArmCtrl dans les réglages Bluetooth de l'ordinateur."
-        : `Connexion impossible. Vérifie que la LED bleue de la Nucleo clignote, puis réessaie. (${e.message})`;
-      journal(`Connexion impossible : ${e.message}`, true);
+        ? "This device is not allowed to control the arm yet. On the Nucleo, hold button B2 for 2 seconds, then reconnect and type the code shown by passerelle.cmd. If no window asks for the code, add ArmCtrl in the computer's Bluetooth settings."
+        : `Could not connect. Check that the blue LED on the Nucleo is blinking, then try again. (${e.message})`;
+      journal(`Could not connect: ${e.message}`, true);
     }
     majConnexion();
     return;
@@ -137,7 +137,7 @@ async function connecter(nouveau) {
   for (const m of mesures) m.points = [];
   signalerPresence(); // avant toute commande : la Nucleo surveille à partir du premier signal
   majConnexion();
-  journal(nouveau instanceof SimulateurBras ? 'Simulation démarrée' : `Connecté à ${nouveau.nom}`);
+  journal(nouveau instanceof SimulateurBras ? 'Simulation started' : `Connected to ${nouveau.nom}`);
   await lireInfos();
   await lireParams();
 }
@@ -174,13 +174,13 @@ function sansPresence(version) {
 function surDeconnexion(ancien) {
   if (ancien !== transport) return;
   arreterJog();
-  arreterEnregistrement('connexion coupée');
+  arreterEnregistrement('connection closed');
   const voulue = ancien.voulue;
   transport = null;
   mesure = null;
   majConnexion();
-  journal('Déconnecté', !voulue);
-  if (!voulue) $('accueil-erreur').textContent = "La connexion a été perdue. Si le bras bougeait, il s'arrête de lui-même.";
+  journal('Disconnected', !voulue);
+  if (!voulue) $('accueil-erreur').textContent = 'The connection was lost. If the arm was moving, it stops on its own.';
 }
 
 function deconnecter() {
@@ -193,14 +193,14 @@ function deconnecter() {
 function majConnexion() {
   const simulation = transport instanceof SimulateurBras;
   document.body.dataset.connexion = transport ? 'oui' : 'non';
-  $('lien').textContent = !transport ? 'Non connecté' : simulation ? 'Simulation' : `Bluetooth : ${transport.nom}`;
+  $('lien').textContent = !transport ? 'Not connected' : simulation ? 'Simulation' : `Bluetooth: ${transport.nom}`;
   $('accueil').hidden = transport !== null;
   $('btn-simulation').disabled = false;
   $('btn-bluetooth').disabled = !TransportBle.disponible();
   $('simulation').hidden = !simulation;
-  $('btn-arret-urgence').textContent = "Enfoncer l'arrêt d'urgence";
+  $('btn-arret-urgence').textContent = "Press the emergency stop";
   if (!transport) {
-    $('infos').replaceChildren(creer('dt', { textContent: 'Aucun bras connecté' }));
+    $('infos').replaceChildren(creer('dt', { textContent: 'No arm connected' }));
     majServos(null);
     for (const m of mesures) m.valeur.textContent = '–';
   }
@@ -214,19 +214,19 @@ async function lireInfos() {
     const presents = [0, 1, 2, 3, 4, 5].filter((k) => i.servosDetectes & (1 << k)).length;
     const lignes = [
       ['RA4E2', `version ${i.versionRa.join('.')}`],
-      ['WB09KE', i.versionWb ? `version ${i.versionWb.join('.')}` : 'version inconnue'],
-      ['Démarrage RA4E2', NOMS_CAUSES_RESET[i.causeReset] ?? `code ${i.causeReset}`],
-      ...(i.causeResetWb === null ? [] : [['Démarrage WB09KE', NOMS_CAUSES_RESET[i.causeResetWb] ?? `code ${i.causeResetWb}`]]),
-      ['Servos détectés', `${presents} sur 6`],
-      ['Tension au démarrage', `${nombre(i.tensionServosMv / 1000, 1)} V`],
+      ['WB09KE', i.versionWb ? `version ${i.versionWb.join('.')}` : 'unknown version'],
+      ['RA4E2 started by', NOMS_CAUSES_RESET[i.causeReset] ?? `code ${i.causeReset}`],
+      ...(i.causeResetWb === null ? [] : [['WB09KE started by', NOMS_CAUSES_RESET[i.causeResetWb] ?? `code ${i.causeResetWb}`]]),
+      ['Servos found', `${presents} of 6`],
+      ['Voltage at start-up', `${nombre(i.tensionServosMv / 1000, 1)} V`],
     ];
     if (sansPresence(i.versionWb)) {
-      journal("Programme de la Nucleo trop ancien : si l'interface plante, le bras finira son mouvement. Mets la Nucleo à jour.", true);
+      journal('The Nucleo firmware is too old: if this interface crashes, the arm will finish its move. Update the Nucleo.', true);
     }
     $('infos').replaceChildren(...lignes.flatMap(([a, b]) => [creer('dt', { textContent: a }), creer('dd', { textContent: b })]));
     majProgramme();
   } catch (e) {
-    journal(`Informations illisibles : ${e.message}`, true);
+    journal(`Could not read the board information: ${e.message}`, true);
   }
 }
 
@@ -239,7 +239,7 @@ function recevoir(source, nom, dv) {
     else if (nom === 'telemPose') recevoirPose(P.decoderTelemetriePose(dv));
     else if (nom === 'statutPasserelle') recevoirPasserelle(dv.getUint8(0));
   } catch (e) {
-    journal(`Message illisible (${nom}) : ${e.message}`, true);
+    journal(`Unreadable message (${nom}): ${e.message}`, true);
   }
 }
 
@@ -248,9 +248,9 @@ function recevoirArticulaire(t) {
   mesure = t;
   recueMs = performance.now();
 
-  if (avant && avant.defauts !== t.defauts && t.defauts) journal(`Défaut : ${nomsDefauts(t.defauts)}`, true);
+  if (avant && avant.defauts !== t.defauts && t.defauts) journal(`Fault: ${nomsDefauts(t.defauts)}`, true);
   if (avant && avant.dernierStatut !== t.dernierStatut && t.dernierStatut !== STATUT.OK) {
-    journal(`Le bras a refusé : ${(NOMS_STATUTS[t.dernierStatut] ?? `code ${t.dernierStatut}`).toLowerCase()}`, true);
+    journal(`The arm refused: ${(NOMS_STATUTS[t.dernierStatut] ?? `code ${t.dernierStatut}`).toLowerCase()}`, true);
   }
   // Arrivé sur la cible : elle se remet à suivre le bras.
   if (avant?.etat === ETAT.MOUVEMENT && t.etat === ETAT.MAINTIEN && cible.modifiee
@@ -258,7 +258,7 @@ function recevoirArticulaire(t) {
   if (!cible.modifiee) viserAngles(t.angles, false);
   if (!pinceTenue) {
     $('pince').value = t.pince;
-    $('pince-valeur').textContent = `${Math.round(t.pince)} %`;
+    $('pince-valeur').textContent = `${Math.round(t.pince)}%`;
   }
 
   const { pose } = cinematiqueDirecte(t.angles);
@@ -285,15 +285,15 @@ function recevoirPose(p) {
   enregistreur?.pose(p);
   const valeurs = [p.tensionMv / 1000, p.courantMa / 1000, p.temperatureMax, p.chargeMax];
   mesures.forEach((m, i) => ajouterMesure(m, valeurs[i]));
-  mesures[3].titre.textContent = p.chargeMax ? `Charge, servo ${p.servoChargeMax}` : 'Charge';
+  mesures[3].titre.textContent = p.chargeMax ? `Load, no. ${p.servoChargeMax}` : 'Load';
   majServos(p.servosOk);
 }
 
 function recevoirPasserelle(code) {
-  const messages = ['Liaison entre les deux cartes rétablie', 'La RA4E2 ne répond plus', 'La RA4E2 vient de redémarrer',
-    'Une commande est restée sans réponse'];
-  if (code === 2) arreterEnregistrement('la RA4E2 a redémarré');
-  if (code !== passerelle) journal(messages[code] ?? `Passerelle : code ${code}`, code !== 0);
+  const messages = ['Link between the two boards restored', 'The RA4E2 has stopped responding', 'The RA4E2 has just restarted',
+    'A command was left unanswered'];
+  if (code === 2) arreterEnregistrement('the RA4E2 restarted');
+  if (code !== passerelle) journal(messages[code] ?? `Gateway: code ${code}`, code !== 0);
   passerelle = code;
   majDisponibilite();
 }
@@ -310,19 +310,19 @@ function arreterEnregistrement(raison) {
   enregistreur = null;
   majDisponibilite();
   if (!e.lignes.length) {
-    journal('Enregistrement vide, rien à garder', true);
+    journal('Empty recording, nothing to save', true);
     return;
   }
   const url = URL.createObjectURL(new Blob([e.csv()], { type: 'text/csv' }));
   creer('a', { href: url, download: e.nomFichier }).click();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
-  journal(`Enregistrement gardé dans Téléchargements : ${e.nomFichier}${raison ? ` (arrêté : ${raison})` : ''}`, Boolean(raison));
+  journal(`Recording saved to Downloads: ${e.nomFichier}${raison ? ` (stopped: ${raison})` : ''}`, Boolean(raison));
 }
 
 $('btn-enregistrer').addEventListener('click', () => {
   if (enregistreur) { arreterEnregistrement(); return; }
   enregistreur = new Enregistreur(transport instanceof SimulateurBras ? 'simulation' : transport.nom, NOMS_ETATS);
-  journal('Enregistrement commencé');
+  journal('Recording started');
   majDisponibilite();
 });
 
@@ -337,18 +337,18 @@ function majDisponibilite() {
   if (connecte && !sansNouvelles) bloc.dataset.etat = e;
   else delete bloc.dataset.etat;
 
-  let titre = 'Hors ligne';
+  let titre = 'Offline';
   let detail = '';
   if (sansNouvelles) {
-    titre = mesure ? 'Sans nouvelles' : 'En attente';
-    detail = passerelle === 1 ? 'La RA4E2 ne répond pas' : 'Aucune mesure reçue';
+    titre = mesure ? 'No response' : 'Waiting';
+    detail = passerelle === 1 ? 'The RA4E2 is not responding' : 'No data received';
   } else if (connecte) {
-    titre = NOMS_ETATS[e] ?? `État ${e}`;
+    titre = NOMS_ETATS[e] ?? `State ${e}`;
     if (e === ETAT.DEFAUT) detail = nomsDefauts(mesure.defauts);
-    else if (e === ETAT.RELACHE) detail = 'Couple coupé';
-    else if (e === ETAT.MAINTIEN) detail = 'Prêt, tient sa position';
-    else if (mesure.pointCourant !== 255) detail = `Programme, point ${mesure.pointCourant + 1}`;
-    else if (mesure.source) detail = `Ordre reçu par : ${NOMS_SOURCES[mesure.source] ?? '?'}`;
+    else if (e === ETAT.RELACHE) detail = 'Torque off';
+    else if (e === ETAT.MAINTIEN) detail = 'Ready, holding position';
+    else if (mesure.pointCourant !== 255) detail = `Program, point ${mesure.pointCourant + 1}`;
+    else if (mesure.source) detail = `Commanded by: ${NOMS_SOURCES[mesure.source] ?? '?'}`;
   }
   texte('etat', titre);
   texte('etat-detail', detail);
@@ -356,17 +356,17 @@ function majDisponibilite() {
   $('btn-stop').disabled = !connecte;
   $('btn-enregistrer').disabled = !enregistreur && (!connecte || sansNouvelles);
   $('btn-enregistrer').classList.toggle('actif', enregistreur !== null);
-  texte('btn-enregistrer', enregistreur ? `Arrêter et garder (${Math.floor(enregistreur.t / 1000)} s)` : 'Enregistrer');
+  texte('btn-enregistrer', enregistreur ? `Stop and save (${Math.floor(enregistreur.t / 1000)} s)` : 'Record');
   const relache = e === ETAT.RELACHE;
-  texte('btn-couple', relache ? 'Activer le couple' : 'Relâcher le couple');
+  texte('btn-couple', relache ? 'Enable torque' : 'Release torque');
   $('btn-couple').disabled = !connecte || sansNouvelles || !(relache || e === ETAT.MAINTIEN);
 
   // Bandeau : une seule consigne à la fois, la plus urgente.
   const bandeau = $('bandeau');
   let message = null;
-  if (sansNouvelles && mesure) message = ["Plus de nouvelles du bras. Ce que tu vois n'est peut-être plus vrai.", null];
-  else if (connecte && !sansNouvelles && e === ETAT.DEFAUT) message = [`${nomsDefauts(mesure.defauts) || 'Défaut'}. Le bras est arrêté.`, 'Acquitter'];
-  else if (connecte && !sansNouvelles && relache) message = ['Le couple est coupé : le bras ne se tient pas.', 'Activer le couple'];
+  if (sansNouvelles && mesure) message = ['The arm has stopped responding. What you see may be out of date.', null];
+  else if (connecte && !sansNouvelles && e === ETAT.DEFAUT) message = [`${nomsDefauts(mesure.defauts) || 'Fault'}. The arm has stopped.`, 'Clear fault'];
+  else if (connecte && !sansNouvelles && relache) message = ['Torque is off: the arm is not holding itself up.', 'Enable torque'];
   bandeau.hidden = !message;
   bandeau.classList.toggle('grave', e === ETAT.DEFAUT && !sansNouvelles);
   if (message) {
@@ -420,7 +420,7 @@ function envoyerJog(repere, axe, vitesse) {
   if (!transport || (jogEnVol && vitesse !== 0)) return;
   jogEnVol = true;
   transport.ecrire('jog', P.encoderJog(repere, axe, vitesse), { sansReponse: true })
-    .catch((e) => journal(`Pilotage manuel : ${e.message}`, true))
+    .catch((e) => journal(`Manual control: ${e.message}`, true))
     .finally(() => { jogEnVol = false; });
 }
 
@@ -471,9 +471,9 @@ function boutonJog(titre, detail, repere, axe, sens, nomAccessible) {
 }
 
 const DIRECTIONS = [
-  ['x+', 'Avant', 0, 1, 'ArrowUp'], ['x-', 'Arrière', 0, -1, 'ArrowDown'],
-  ['y+', 'Gauche', 1, 1, 'ArrowLeft'], ['y-', 'Droite', 1, -1, 'ArrowRight'],
-  ['z+', 'Monter', 2, 1, 'PageUp'], ['z-', 'Descendre', 2, -1, 'PageDown'],
+  ['x+', 'Forward', 0, 1, 'ArrowUp'], ['x-', 'Back', 0, -1, 'ArrowDown'],
+  ['y+', 'Left', 1, 1, 'ArrowLeft'], ['y-', 'Right', 1, -1, 'ArrowRight'],
+  ['z+', 'Up', 2, 1, 'PageUp'], ['z-', 'Down', 2, -1, 'PageDown'],
 ];
 const touches = new Map();
 for (const [code, mot, axe, sens, touche] of DIRECTIONS) {
@@ -490,11 +490,11 @@ function ligneJog(conteneur, nom, repere, axe) {
   const milieu = creer('div', {}, creer('p', {}, creer('span', { textContent: nom }), valeur));
   if (repere === 0) milieu.append(course);
   conteneur.append(creer('div', { className: 'ligne-jog' },
-    boutonJog('−', '', repere, axe, -1, `${nom}, sens négatif`), milieu, boutonJog('+', '', repere, axe, 1, `${nom}, sens positif`)));
+    boutonJog('−', '', repere, axe, -1, `${nom}, negative direction`), milieu, boutonJog('+', '', repere, axe, 1, `${nom}, positive direction`)));
   return { valeur, course };
 }
-ligneJog($('jog-angles'), 'Tangage (incliner)', 1, 3);
-ligneJog($('jog-angles'), 'Roulis (tourner)', 1, 4);
+ligneJog($('jog-angles'), 'Pitch (tilt)', 1, 3);
+ligneJog($('jog-angles'), 'Roll (turn)', 1, 4);
 const lignesJog = NOMS_ARTICULATIONS.map((nom, i) => ligneJog($('jog-articulations'), nom, 0, i + 1));
 
 const repereJog = () => Number(document.querySelector('[name="repere"]:checked').value);
@@ -530,7 +530,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) arret
 
 // --- Position visée --------------------------------------------------------------------
 
-const CHAMPS_POSE = [['x', 'x', 'mm'], ['y', 'y', 'mm'], ['z', 'z', 'mm'], ['tangage', 'Tangage', '°'], ['roulis', 'Roulis', '°']];
+const CHAMPS_POSE = [['x', 'x', 'mm'], ['y', 'y', 'mm'], ['z', 'z', 'mm'], ['tangage', 'Pitch', '°'], ['roulis', 'Roll', '°']];
 let trajetPossible = true;
 
 for (const [cle, nom, unite] of CHAMPS_POSE) {
@@ -547,7 +547,7 @@ for (const [cle, nom, unite] of CHAMPS_POSE) {
 const lignesArticulations = NOMS_COURTS.map((nom, i) => {
   const { min, max } = BUTEES[i];
   const curseur = creer('input', { type: 'range', id: `q${i}`, min, max, step: 0.5 });
-  const reel = creer('i', { className: 'reel', title: 'Position réelle' });
+  const reel = creer('i', { className: 'reel', title: 'Actual position' });
   const valeur = creer('output');
   curseur.addEventListener('input', () => {
     const q = [...cible.q];
@@ -610,16 +610,16 @@ function majVerdict() {
   const v = $('verdict');
   trajetPossible = cible.atteignable;
   let message = '';
-  if (!cible.modifiee) message = 'La cible est sur le bras.';
-  else if (!cible.atteignable) message = "Hors d'atteinte : rapproche la cible du bras ou change le tangage.";
+  if (!cible.modifiee) message = 'The target is on the arm.';
+  else if (!cible.atteignable) message = 'Out of reach: move the target closer to the arm or change the pitch.';
   else {
     const t = dureeTrajet();
     if (t === null) {
       trajetPossible = false;
-      message = "La ligne droite sort de la zone atteignable. Choisis « Au plus court ».";
+      message = 'The straight line leaves the reachable area. Choose Shortest.';
     } else {
       const ms = dureeEnvoyee(t);
-      message = `Atteignable. Trajet d'environ ${nombre(Math.max(0.1, ms ? ms / 1000 : t), 1)} s.`;
+      message = `Reachable. The move takes about ${nombre(Math.max(0.1, ms ? ms / 1000 : t), 1)} s.`;
     }
   }
   texte('verdict', message);
@@ -631,11 +631,11 @@ function aller() {
   if (!trajetPossible || t === null) return;
   const duree = dureeEnvoyee(t);
   const { x, y, z } = poseEnvoyee();
-  const trajet = { type: enLigne() ? 'ligne' : 'articulaire', angles: cible.q, pose: cible.pose, dureeMs: duree || t * 1000 };
+  const trajet = { type: enLigne() ? 'line' : 'joint', angles: cible.q, pose: cible.pose, dureeMs: duree || t * 1000 };
   if (enLigne()) {
-    commander('mvtCartesien', () => P.encoderCiblePose(poseEnvoyee(), duree, true), `Ligne droite vers x ${x}, y ${y}, z ${z} mm`, undefined, { ...trajet, pose: poseEnvoyee() });
+    commander('mvtCartesien', () => P.encoderCiblePose(poseEnvoyee(), duree, true), `Straight line to x ${x}, y ${y}, z ${z} mm`, undefined, { ...trajet, pose: poseEnvoyee() });
   } else {
-    commander('mvtArticulaire', () => P.encoderCibleArticulaire(cible.q, duree), `Aller à x ${x}, y ${y}, z ${z} mm`, undefined, trajet);
+    commander('mvtArticulaire', () => P.encoderCibleArticulaire(cible.q, duree), `Go to x ${x}, y ${y}, z ${z} mm`, undefined, trajet);
   }
 }
 
@@ -649,7 +649,7 @@ for (const r of document.querySelectorAll('[name="trajet"]')) r.addEventListener
 
 $('vitesse').value = memoire('vitesse', 50);
 function majVitesse() {
-  $('vitesse-valeur').textContent = `${$('vitesse').value} %`;
+  $('vitesse-valeur').textContent = `${$('vitesse').value}%`;
   majVerdict();
 }
 $('vitesse').addEventListener('input', majVitesse);
@@ -662,13 +662,13 @@ function reglerPince(ouverture) {
   clearTimeout(pinceMinuterie);
   pinceMinuterie = setTimeout(() => { pinceTenue = false; }, 1500); // le temps d'y arriver
   $('pince').value = ouverture;
-  $('pince-valeur').textContent = `${ouverture} %`;
-  commander('pince', () => P.encoderPince(ouverture), `Pince à ${ouverture} %`);
+  $('pince-valeur').textContent = `${ouverture}%`;
+  commander('pince', () => P.encoderPince(ouverture), `Gripper to ${ouverture}%`);
 }
 $('pince').addEventListener('input', () => {
   pinceTenue = true;
   clearTimeout(pinceMinuterie);
-  $('pince-valeur').textContent = `${$('pince').value} %`;
+  $('pince-valeur').textContent = `${$('pince').value}%`;
 });
 $('pince').addEventListener('change', () => reglerPince(Number($('pince').value)));
 $('btn-pince-fermer').addEventListener('click', () => reglerPince(0));
@@ -685,22 +685,22 @@ function stop() {
 window.addEventListener('pagehide', () => {
   if (transport && [ETAT.MOUVEMENT, ETAT.MANUEL].includes(mesure?.etat)) stop();
 });
-const activerCouple = () => commander('mode', () => P.encoderMode(2), 'Activer le couple');
-const acquitter = () => commander('commande', () => P.encoderCommande(COMMANDE.ACQUITTER), 'Acquitter le défaut');
+const activerCouple = () => commander('mode', () => P.encoderMode(2), 'Enable torque');
+const acquitter = () => commander('commande', () => P.encoderCommande(COMMANDE.ACQUITTER), 'Clear the fault');
 
 $('btn-stop').addEventListener('click', stop);
 $('btn-home').addEventListener('click', () => {
   // Le bras calcule lui-même la durée, la plus courte possible.
   const trajet = mesure && {
-    type: 'articulaire', angles: POSITION_REPOS, pose: cinematiqueDirecte(POSITION_REPOS).pose,
+    type: 'joint', angles: POSITION_REPOS, pose: cinematiqueDirecte(POSITION_REPOS).pose,
     dureeMs: dureeMinimale(mesure.angles, POSITION_REPOS, params) * 1000,
   };
-  commander('commande', () => P.encoderCommande(COMMANDE.HOME), 'Retour à la position de repos', undefined, trajet);
+  commander('commande', () => P.encoderCommande(COMMANDE.HOME), 'Return to rest position', undefined, trajet);
 });
 $('btn-couple').addEventListener('click', async () => {
   if (mesure?.etat === ETAT.RELACHE) { activerCouple(); return; }
-  if (await confirmer('Relâcher le couple ?', 'Le vrai bras va retomber. Tiens-le avant de continuer.', 'Relâcher')) {
-    commander('mode', () => P.encoderMode(1), 'Relâcher le couple');
+  if (await confirmer('Release torque?', 'The real arm will drop. Hold it before you continue.', 'Release')) {
+    commander('mode', () => P.encoderMode(1), 'Release torque');
   }
 });
 $('bandeau-action').addEventListener('click', () => (mesure?.etat === ETAT.DEFAUT ? acquitter() : activerCouple()));
@@ -716,15 +716,15 @@ for (let i = 0; i < 4; i++) {
 
 function majProgramme() {
   const enCours = mesure && mesure.pointCourant !== 255;
-  texte('programme-etat', !transport ? 'Aucun bras connecté.'
-    : enCours ? `Lecture en cours, point ${mesure.pointCourant + 1}. STOP pour l'arrêter.`
-      : programmesNonVides & (1 << programme) ? `Le programme ${programme + 1} contient des points.`
-        : `Le programme ${programme + 1} est vide. Amène le bras où tu veux, puis ajoute sa position.`);
+  texte('programme-etat', !transport ? 'No arm connected.'
+    : enCours ? `Playing, point ${mesure.pointCourant + 1}. Press STOP to end.`
+      : programmesNonVides & (1 << programme) ? `Program ${programme + 1} contains points.`
+        : `Program ${programme + 1} is empty. Move the arm where you want, then add its position.`);
 }
 
 async function commanderProgramme(action, description) {
   const n = programme;
-  if (!await commander('sequence', () => P.encoderSequence(action, n), `Programme ${n + 1} : ${description}`)) return;
+  if (!await commander('sequence', () => P.encoderSequence(action, n), `Program ${n + 1}: ${description}`)) return;
   if (action !== ACTION_SEQUENCE.VIDER && action !== ACTION_SEQUENCE.AJOUTER) return;
   // Le résultat arrive avec la télémétrie suivante ; le bras ne dit pas le nombre de points.
   setTimeout(() => {
@@ -734,13 +734,13 @@ async function commanderProgramme(action, description) {
     majProgramme();
   }, 300);
 }
-$('btn-seq-rejouer').addEventListener('click', () => commanderProgramme(ACTION_SEQUENCE.REJOUER, 'lecture'));
-$('btn-seq-boucler').addEventListener('click', () => commanderProgramme(ACTION_SEQUENCE.BOUCLER, 'lecture en boucle'));
-$('btn-seq-ajouter').addEventListener('click', () => commanderProgramme(ACTION_SEQUENCE.AJOUTER, 'ajouter la position'));
-$('btn-seq-sauver').addEventListener('click', () => commanderProgramme(ACTION_SEQUENCE.SAUVEGARDER, 'sauvegarde'));
+$('btn-seq-rejouer').addEventListener('click', () => commanderProgramme(ACTION_SEQUENCE.REJOUER, 'play'));
+$('btn-seq-boucler').addEventListener('click', () => commanderProgramme(ACTION_SEQUENCE.BOUCLER, 'loop'));
+$('btn-seq-ajouter').addEventListener('click', () => commanderProgramme(ACTION_SEQUENCE.AJOUTER, 'add position'));
+$('btn-seq-sauver').addEventListener('click', () => commanderProgramme(ACTION_SEQUENCE.SAUVEGARDER, 'save'));
 $('btn-seq-vider').addEventListener('click', async () => {
-  if (await confirmer(`Vider le programme ${programme + 1} ?`, 'Tous ses points seront effacés.', 'Vider')) {
-    commanderProgramme(ACTION_SEQUENCE.VIDER, 'vider');
+  if (await confirmer(`Clear program ${programme + 1}?`, 'All its points will be erased.', 'Clear')) {
+    commanderProgramme(ACTION_SEQUENCE.VIDER, 'clear');
   }
 });
 
@@ -748,17 +748,17 @@ const positions = memoire('positions', []).filter((p) => Array.isArray(p?.q) && 
 
 function majPositions() {
   if (!positions.length) {
-    $('positions').replaceChildren(creer('li', { className: 'vide', textContent: 'Aucune pour le moment.' }));
+    $('positions').replaceChildren(creer('li', { className: 'vide', textContent: 'None yet.' }));
     return;
   }
   $('positions').replaceChildren(...positions.map((p) => {
     const nom = creer('input', { type: 'text', value: p.nom, maxLength: 40 });
-    nom.setAttribute('aria-label', 'Nom de la position');
+    nom.setAttribute('aria-label', 'Position name');
     nom.addEventListener('change', () => { p.nom = nom.value.trim() || p.nom; nom.value = p.nom; memoriser('positions', positions); });
-    const viser = creer('button', { type: 'button', textContent: 'Viser' });
+    const viser = creer('button', { type: 'button', textContent: 'Aim' });
     viser.dataset.viser = '';
     viser.addEventListener('click', () => { viserAngles(p.q, true); ouvrir('position'); });
-    const oter = creer('button', { type: 'button', textContent: 'Supprimer', className: 'discret' });
+    const oter = creer('button', { type: 'button', textContent: 'Delete', className: 'discret' });
     oter.addEventListener('click', () => { positions.splice(positions.indexOf(p), 1); memoriser('positions', positions); majPositions(); });
     return creer('li', {}, nom, viser, oter);
   }));
@@ -770,7 +770,7 @@ function garder(q) {
   positions.push({ nom: `Position ${n}`, q: q.map((a) => Math.round(a * 10) / 10) });
   memoriser('positions', positions);
   majPositions();
-  journal(`« Position ${n} » gardée sur ce PC`);
+  journal(`Position ${n} kept on this PC`);
 }
 $('btn-garder').addEventListener('click', () => { if (cible.atteignable) garder(cible.q); });
 $('btn-garder-mesure').addEventListener('click', () => { if (mesure) garder(mesure.angles); });
@@ -779,19 +779,19 @@ $('btn-garder-mesure').addEventListener('click', () => { if (mesure) garder(mesu
 
 // clé, nom, unité, min, max, échelle (valeur affichée = valeur envoyée / échelle). Bornes de la doc 03.
 const REGLAGES = [
-  ['vMaxArticulaire', 'Vitesse des articulations', '°/s', 1, 360, 10],
-  ['aMaxArticulaire', 'Accélération', '°/s²', 10, 2000, 1],
-  ['vMaxCartesienne', "Vitesse de l'outil", 'mm/s', 5, 300, 1],
-  ['seuilEcart', 'Écart signalant une collision', '°', 2, 30, 10],
-  ['seuilCharge', 'Charge maximale', '%', 20, 100, 1],
-  ['seuilTemperature', 'Température maximale', '°C', 40, 55, 1],
-  ['coupleMaxPince', 'Force de la pince', '%', 10, 100, 1],
+  ['vMaxArticulaire', 'Joint speed', '°/s', 1, 360, 10],
+  ['aMaxArticulaire', 'Acceleration', '°/s²', 10, 2000, 1],
+  ['vMaxCartesienne', 'Tool speed', 'mm/s', 5, 300, 1],
+  ['seuilEcart', 'Error that signals a collision', '°', 2, 30, 10],
+  ['seuilCharge', 'Maximum load', '%', 20, 100, 1],
+  ['seuilTemperature', 'Maximum temperature', '°C', 40, 55, 1],
+  ['coupleMaxPince', 'Gripper force', '%', 10, 100, 1],
 ];
 for (const [cle, nom, unite, min, max, echelle] of REGLAGES) {
   const champ = creer('input', { type: 'number', id: `r-${cle}`, min, max, step: 1 / echelle, required: true });
   champ.addEventListener('input', () => champ.setAttribute('aria-invalid', !champ.checkValidity()));
   $('champs-reglages').append(creer('label', { className: 'reglage' },
-    creer('span', {}, creer('b', { textContent: nom }), creer('small', { textContent: `de ${min} à ${max}` })),
+    creer('span', {}, creer('b', { textContent: nom }), creer('small', { textContent: `${min} to ${max}` })),
     creer('span', { className: 'unite' }, champ, unite)));
 }
 function remplirReglages() {
@@ -811,8 +811,8 @@ async function lireParams() {
     majVerdict();
     return true;
   } catch (e) {
-    texte('reglages-etat', 'Réglages du bras illisibles pour le moment. Réessaie avec « Relire ».');
-    journal(`Réglages illisibles : ${e.message}`, true);
+    texte('reglages-etat', 'Could not read the arm settings. Try Reload.');
+    journal(`Could not read the settings: ${e.message}`, true);
     return false;
   }
 }
@@ -821,38 +821,38 @@ $('reglages').addEventListener('submit', async (e) => {
   e.preventDefault();
   const faux = REGLAGES.filter(([cle]) => !$(`r-${cle}`).checkValidity());
   if (faux.length) {
-    texte('reglages-etat', `Valeur à corriger : ${faux.map(([, nom]) => nom.toLowerCase()).join(', ')}.`);
+    texte('reglages-etat', `Value to correct: ${faux.map(([, nom]) => nom.toLowerCase()).join(', ')}.`);
     $(`r-${faux[0][0]}`).focus();
     return;
   }
   const voulus = Object.fromEntries(REGLAGES.map(([cle, , , , , echelle]) => [cle, Math.round($(`r-${cle}`).valueAsNumber * echelle)]));
-  if (!await commander('parametres', () => P.encoderParams(voulus), 'Changer les réglages')) return;
+  if (!await commander('parametres', () => P.encoderParams(voulus), 'Change settings')) return;
   // La passerelle relit les réglages dans le bras : on compare à ce qui est vraiment en service.
   setTimeout(async () => {
     if (!transport || !await lireParams()) return;
     const pris = REGLAGES.every(([cle]) => params[cle] === voulus[cle]);
-    texte('reglages-etat', pris ? 'Réglages en service dans le bras.' : 'Le bras a gardé ses anciens réglages, affichés ci-dessus.');
+    texte('reglages-etat', pris ? 'Settings active in the arm.' : 'The arm kept its previous settings, shown above.');
   }, 500);
 });
 $('btn-relire').addEventListener('click', lireParams);
 $('btn-sauver-params').addEventListener('click', () =>
-  commander('commande', () => P.encoderCommande(COMMANDE.SAUVEGARDER), 'Sauvegarde des réglages demandée'));
+  commander('commande', () => P.encoderCommande(COMMANDE.SAUVEGARDER), 'Settings save requested'));
 
 $('btn-collision').addEventListener('click', () => transport?.injecterCollision?.());
 $('btn-arret-urgence').addEventListener('click', () => {
   if (!(transport instanceof SimulateurBras)) return;
   const enfonce = transport.basculerArretUrgence();
-  $('btn-arret-urgence').textContent = enfonce ? "Relever l'arrêt d'urgence" : "Enfoncer l'arrêt d'urgence";
+  $('btn-arret-urgence').textContent = enfonce ? "Release the emergency stop" : "Press the emergency stop";
 });
 
 // --- Mesures du bas ------------------------------------------------------------------------------------
 
 const DUREE_POINTS = 150; // 30 s à 5 mesures par seconde
 const mesures = [
-  { nom: 'Tension', unite: 'V', decimales: 2, min: 0, max: 9, seuil: 6, dessous: true },
-  { nom: 'Courant', unite: 'A', decimales: 2, min: 0, max: 3 },
-  { nom: 'Température', unite: '°C', decimales: 0, min: 20, max: 65, seuil: PARAMS_DEFAUT.seuilTemperature },
-  { nom: 'Charge', unite: '%', decimales: 0, min: 0, max: 100, seuil: PARAMS_DEFAUT.seuilCharge },
+  { nom: 'Voltage', unite: 'V', decimales: 2, min: 0, max: 9, seuil: 6, dessous: true },
+  { nom: 'Current', unite: 'A', decimales: 2, min: 0, max: 3 },
+  { nom: 'Temperature', unite: '°C', decimales: 0, min: 20, max: 65, seuil: PARAMS_DEFAUT.seuilTemperature },
+  { nom: 'Load', unite: '%', decimales: 0, min: 0, max: 100, seuil: PARAMS_DEFAUT.seuilCharge },
 ].map((m) => {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 100 30');
@@ -862,7 +862,7 @@ const mesures = [
   aire.setAttribute('class', 'aire');
   const titre = creer('h2', { textContent: m.nom });
   const valeur = creer('span', { textContent: '–' });
-  const bloc = creer('div', { title: 'Les 30 dernières secondes' }, titre,
+  const bloc = creer('div', { title: 'Last 30 seconds' }, titre,
     creer('p', { className: 'valeur' }, valeur, ' ', creer('small', { textContent: m.unite })), svg);
   $('mesures').append(bloc);
   return { ...m, points: [], titre, valeur, bloc, aire, ligne, courbe };
@@ -882,11 +882,11 @@ function ajouterMesure(m, v) {
   m.bloc.classList.toggle('haut', m.dessous ? v < m.seuil : v >= m.seuil);
 }
 
-const servos = [...NOMS_COURTS, 'Pince'].map((nom) => $('servos').appendChild(creer('li', { textContent: nom })));
+const servos = [...NOMS_COURTS, 'Gripper'].map((nom) => $('servos').appendChild(creer('li', { textContent: nom })));
 function majServos(bits) {
   servos.forEach((li, i) => {
     li.className = bits === null ? '' : bits & (1 << i) ? 'ok' : 'muet';
-    li.title = bits === null ? 'Inconnu' : bits & (1 << i) ? 'Répond' : 'Ne répond pas';
+    li.title = bits === null ? 'Unknown' : bits & (1 << i) ? 'Responding' : 'Not responding';
   });
 }
 
@@ -924,7 +924,7 @@ function creerVue() {
       viserPose({ ...cible.pose, x, y, z });
     });
   } catch (e) {
-    journal(`Vue 3D indisponible : ${e.message}`, true);
+    journal(`3D view unavailable: ${e.message}`, true);
     return { theme() {}, vue() {}, effacerTrace() {}, dessiner() {} };
   }
 }
@@ -932,7 +932,7 @@ function creerVue() {
 let sombre = memoire('sombre', matchMedia('(prefers-color-scheme: dark)').matches);
 function majTheme() {
   document.documentElement.dataset.theme = sombre ? 'sombre' : 'clair';
-  $('btn-theme').textContent = sombre ? 'Thème clair' : 'Thème sombre';
+  $('btn-theme').textContent = sombre ? 'Light theme' : 'Dark theme';
   vue.theme(sombre);
 }
 $('btn-theme').addEventListener('click', () => { sombre = !sombre; memoriser('sombre', sombre); majTheme(); });
@@ -978,5 +978,5 @@ majProgramme();
 viserAngles(POSITION_REPOS, false);
 ouvrir('manuel');
 majConnexion();
-if (!TransportBle.disponible()) $('accueil-erreur').textContent = 'Bluetooth indisponible ici. Ouvre cette page dans Chrome ou Edge.';
+if (!TransportBle.disponible()) $('accueil-erreur').textContent = 'Bluetooth is not available here. Open this page in Chrome or Edge.';
 requestAnimationFrame(image);
