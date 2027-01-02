@@ -19,6 +19,9 @@ build/
 *.list
 *.lst
 
+# --- Trames gardées par tools/servo-setup --------------------
+trames.log
+
 # --- Fuzzing -------------------------------------------------
 corpus/
 echecs/

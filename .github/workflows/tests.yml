@@ -34,6 +34,8 @@ jobs:
           cmake --build tests/build -j"$(nproc)"
       - name: Tester
         run: ctest --test-dir tests/build -j"$(nproc)" --output-on-failure --no-tests=error
+      - name: Tester l'outil des servos
+        run: python3 -m unittest discover -s tools/servo-setup
 
   couverture:
     name: Couverture

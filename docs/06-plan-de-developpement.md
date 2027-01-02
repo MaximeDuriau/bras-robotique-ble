@@ -29,7 +29,7 @@ Le matériel est acheté **en deux étapes** ([fiche d'achats § 1](fiche-achats
 5. `firmware/common/` : CRC-16 et COBS avec tests sur PC *(fait : 25 tests, couverture 100 %)*.
 6. **À la réception des 2 servos** :
    - contrôles de la [fiche d'achats § 4](fiche-achats.md#4-contrôles-à-la-réception) ;
-   - outil Python `tools/servo-setup/` (pyserial) : PING, attribution des ID, lecture de position. C'est aussi le premier contact avec le protocole Feetech, **depuis le PC**, avant de l'écrire en C ;
+   - outil Python `tools/servo-setup/` (pyserial) : PING, attribution des ID, lecture de position. C'est aussi le premier contact avec le protocole Feetech, **depuis le PC**, avant de l'écrire en C. *Écrit, essayé avec un faux servo* ;
    - donner aux 2 servos les ID **2 et 3** (épaule et coude) : ce sont ceux qui portent le plus de charge, et ils garderont ces ID dans le bras ;
    - les fixer sur une planche avec un bras de servo marqué : c'est le **banc de test**.
 

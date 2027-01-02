@@ -113,6 +113,8 @@ Le diagnostic tournant lit d'un coup les adresses 60 à 70 (11 octets) d'un serv
 
 ### 5.1 Une seule fois, sur PC (outil `tools/servo-setup/`)
 
+*Étapes 1 et 2 écrites, essayées avec un faux servo ([mode d'emploi](../tools/servo-setup/README.md)). Étapes 3 et 4 à écrire au montage du bras.*
+
 Script Python (pyserial) utilisé avec la carte d'adaptation branchée en USB, **un servo à la fois** :
 
 1. Attribuer l'ID (1 à 6, de la base vers la pince). Tous les servos neufs ont le même ID : il ne faut en brancher qu'un.

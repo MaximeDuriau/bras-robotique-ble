@@ -200,4 +200,9 @@ Une entrée par séance : ce qui a été fait, les problèmes rencontrés et leu
   - Aucune erreur trouvée dans le code pour l'instant, avec des entrées tirées au hasard sur PC. libFuzzer, plus puissant, tourne sur GitHub : premier passage vert, comme les quatre autres tâches.
   - Les premiers tirages ne prouvaient rien : le bras simulé était arrêté ou en défaut 99 % du temps. Vu en comptant les lignes exécutées, corrigé.
   - 28 bugs injectés : 24 vus du premier coup ou presque, 4 après l'ajout de règles ou de cas (homme mort, acquittement d'un autre servo, longueur fausse, jog trop rapide). Tous détectés à la fin.
+- **Préparation des servos** (02/01/2027, `tools/servo-setup`) : menu sur PC pour trouver un servo, lui donner son numéro, lire son état et le faire bouger lentement. Essayé avec un faux servo seulement.
+  - Deux servos neufs ont le même numéro et répondent ensemble. L'outil le voit si leurs positions diffèrent, et demande toujours de n'en brancher qu'un.
+  - Mouvement d'essai : 30° au plus, environ 18°/s, couple limité à 30 %, refusé hors de 6 à 8 V. Le couple est coupé à la fin, et la coupure est relue.
+  - Les trames échangées sont gardées dans `trames.log`, pour vérifier la doc 07 avec un vrai servo.
+  - 33 bugs injectés : 27 détectés, puis tous après l'ajout de tests.
 - **Suite** : commander le reste de l'étape 1 (2 × STS3215M 1:345 7,4 V, carte d'adaptation, arrêt d'urgence, analyseur logique).
