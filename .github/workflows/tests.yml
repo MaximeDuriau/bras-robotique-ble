@@ -1,5 +1,5 @@
 # Vérifications lancées par GitHub à chaque push (EL-04, EL-05, EL-06).
-# Quatre tâches indépendantes, en parallèle. Aucune carte n'est nécessaire.
+# Cinq tâches indépendantes, en parallèle. Aucune carte n'est nécessaire.
 name: Tests
 
 on:
@@ -89,6 +89,35 @@ jobs:
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           (cd build/firmware && ~/arm-gcc/bin/arm-none-eabi-size *.elf) | tee -a "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+  fuzzing:
+    name: Fuzzing
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Installer clang
+        run: sudo apt-get update -q && sudo apt-get install -yq clang-18 libclang-rt-18-dev
+      # Chaque passage repart des entrées trouvées par les précédents.
+      - name: Retrouver le corpus
+        uses: actions/cache@v4
+        with:
+          path: corpus
+          key: corpus-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: corpus-
+      - name: Compiler
+        run: |
+          cmake -S tests -B build/fuzz -DCMAKE_C_COMPILER=clang-18 -DFUZZ=ON
+          cmake --build build/fuzz -j"$(nproc)" --target fuzz
+      - name: Chercher pendant une minute
+        run: bash tests/fuzz/lancer.sh build/fuzz 60 | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Garder les entrées fautives
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: echecs
+          path: echecs
+          if-no-files-found: ignore
 
   analyse:
     name: Analyse statique

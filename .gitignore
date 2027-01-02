@@ -19,6 +19,11 @@ build/
 *.list
 *.lst
 
+# --- Fuzzing -------------------------------------------------
+corpus/
+echecs/
+echec-*
+
 # --- Eclipse (e² studio et STM32CubeIDE sont basés dessus) ---
 # Espace de travail, si jamais il est créé dans le dépôt
 .metadata/

@@ -103,9 +103,10 @@ Tests unitaires **sur PC** du code indépendant du matériel (`firmware/common/`
 - **Faux bus** : `add_unit_test(test_x fakes/fake_bus.c)` ajoute des sources à un test ; le dossier `fakes/` est dans le chemin d'include de tous les tests.
 - **Premiers cas** : les vecteurs de test de la [doc 03 § 9](../docs/03-protocole-uart.md#9-vecteurs-de-test) (CRC-16, COBS, trame complète).
 - **Objectif** : au moins 80 % de couverture sur ces modules (EL-04). GitHub refuse en dessous de 95 %.
-- **À chaque push** (EL-05), GitHub lance [`tests.yml`](../.github/workflows/tests.yml), en quatre tâches :
+- **À chaque push** (EL-05), GitHub lance [`tests.yml`](../.github/workflows/tests.yml), en cinq tâches :
   - **Firmwares** : compilation pour les deux cartes, avertissements traités en erreurs ([`firmware/CMakeLists.txt`](../firmware/CMakeLists.txt)) ;
   - **Tests unitaires** sous Linux, avec les sanitizers : un accès mémoire faux ou un comportement indéfini du C fait échouer le test ;
+  - **Fuzzing** : une minute de recherche par libFuzzer ([ci-dessous](#fuzzing)) ;
   - **Couverture**, avec le tableau par fichier dans le résumé de la tâche ;
   - **Analyse statique** : cppcheck sur le code sans matériel, et syntaxe de l'interface web.
 - **Avant un push**, depuis la racine : les sanitizers font aussi apparaître des avertissements que la compilation normale ne donne pas. Sous Windows, cette variante les montre et lance les tests :
@@ -115,3 +116,26 @@ Tests unitaires **sur PC** du code indépendant du matériel (`firmware/common/`
   cmake --build build/tests-ub -j4
   ctest --test-dir build/tests-ub -j4 --output-on-failure
   ```
+
+## Fuzzing
+
+Les tests unitaires vérifient les cas auxquels on a pensé. Le fuzzing envoie des entrées quelconques et vérifie, après chaque action, des règles qui doivent rester vraies. Quatre cibles, dans [`fuzz/`](fuzz/) ; les règles sont en tête de chaque fichier :
+
+| Cible | Entrée | Exemples de règles |
+|---|---|---|
+| `fuzz_liaison` | octets, trames abîmées ou coupées | une trame intacte est toujours reçue ensuite |
+| `fuzz_commandes` | commandes, pannes, coupures, sur la RA4E2 complète et le bras simulé | pas de consigne hors butées ni de saut ; `STOP` toujours accepté ; le bras finit arrêté sans client |
+| `fuzz_bluetooth` | écritures et départs du client, réponses de la RA4E2 | après un départ ou `STOP`, rien d'ancien ne part |
+| `fuzz_servos` | réponses fausses, coupées ou absentes | jamais de position inventée ; couple allumé seulement sur la position mesurée |
+
+- **Avec les tests** (`ctest`) : entrées tirées au hasard, toujours les mêmes, en quelques secondes. Chercher plus longtemps, avec d'autres entrées : `fuzz_commandes -tirages=20000 -graine=2`.
+- **Sur GitHub** : libFuzzer, qui apprend quelles entrées atteignent du code nouveau, avec ASan et UBSan. Il n'existe pas avec GCC sous Windows. Sous Linux, avec Clang :
+
+  ```
+  cmake -S tests -B build/fuzz -DCMAKE_C_COMPILER=clang -DFUZZ=ON
+  cmake --build build/fuzz --target fuzz
+  bash tests/fuzz/lancer.sh build/fuzz 60
+  ```
+- **En cas d'échec**, la règle fausse est affichée et l'entrée est gardée (`echec-<graine>` ; sur GitHub, fichier `echecs` en bas de la page du passage). La rejouer : `fuzz_commandes <fichier>`. Une fois l'erreur corrigée, copier l'entrée dans `fuzz/cas/<cible>/` : elle sera rejouée à chaque fois.
+- **Ajouter une commande ou un message** : compléter aussi les tables de types et de longueurs des cibles, recopiées exprès de la documentation.
+- **Limite** : ne rien trouver ne prouve pas l'absence d'erreur, et ni la radio ni les cartes ne sont testées.

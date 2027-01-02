@@ -196,4 +196,8 @@ Une entrée par séance : ce qui a été fait, les problèmes rencontrés et leu
   - Rien n'est fabriqué. À faire avant : mesurer le courant réel des servos.
 - **Pièces 3D du bras** (`hardware/bras-so101`) : les 11 STL officiels du bras suiveur et 2 calibres de servo, disposés sur des plateaux de 256 mm.
   - Maillages contrôlés sur PC. Rien n'est imprimé : le calibre s'essaie d'abord sur un vrai servo.
+- **Fuzzing** (02/01/2027, `tests/fuzz/`) : entrées quelconques sur la liaison, les commandes de la RA4E2, le service Bluetooth et le bus des servos, avec des règles vérifiées à chaque pas.
+  - Aucune erreur trouvée dans le code pour l'instant, avec des entrées tirées au hasard sur PC. libFuzzer, plus puissant, tourne sur GitHub : premier passage à vérifier.
+  - Les premiers tirages ne prouvaient rien : le bras simulé était arrêté ou en défaut 99 % du temps. Vu en comptant les lignes exécutées, corrigé.
+  - 28 bugs injectés : 24 vus du premier coup ou presque, 4 après l'ajout de règles ou de cas (homme mort, acquittement d'un autre servo, longueur fausse, jog trop rapide). Tous détectés à la fin.
 - **Suite** : commander le reste de l'étape 1 (2 × STS3215M 1:345 7,4 V, carte d'adaptation, arrêt d'urgence, analyseur logique).

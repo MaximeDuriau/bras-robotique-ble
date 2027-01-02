@@ -15,6 +15,13 @@ set(CMAKE_C_EXTENSIONS OFF)
 
 option(ENABLE_COVERAGE "Instrumente le code commun pour gcov" OFF)
 
+# Fuzzing guidé par la couverture : Clang sous Linux (voir README.md).
+option(FUZZ "Compile les cibles de fuzz/ avec libFuzzer, ASan et UBSan" OFF)
+if(FUZZ)
+    add_compile_options(-g -O1 -fsanitize=fuzzer-no-link,address,undefined -fno-sanitize-recover=all)
+    add_link_options(-fsanitize=address,undefined)
+endif()
+
 set(COMMON_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/common)
 set(UNITY_DIR  ${CMAKE_CURRENT_SOURCE_DIR}/vendor/unity)
 
@@ -234,3 +241,28 @@ add_unit_test(test_stockage)
 add_unit_test(test_rtt)
 add_unit_test(test_cadence ${APP_DIR}/cadence.c)
 target_include_directories(test_cadence PRIVATE fakes/carte) # faux FreeRTOS et faux FSP
+
+# --- Fuzzing --------------------------------------------------------------------
+# Sans FUZZ : rejoue fuzz/cas/<nom>/ (entrées qui ont déjà révélé une erreur), puis tire des entrées au hasard,
+# toujours les mêmes. Avec FUZZ : libFuzzer fournit main().
+add_custom_target(fuzz) # les quatre cibles
+function(add_fuzz name tirages)
+    if(FUZZ)
+        add_executable(${name} fuzz/${name}.c)
+        target_link_options(${name} PRIVATE -fsanitize=fuzzer)
+    else()
+        add_executable(${name} fuzz/${name}.c fuzz/tirage.c)
+        file(GLOB cas CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/fuzz/cas/${name}/*)
+        if(NOT ENABLE_COVERAGE) # la couverture mesure les tests unitaires seuls
+            add_test(NAME ${name} COMMAND ${name} ${cas} -tirages=${tirages})
+        endif()
+    endif()
+    add_dependencies(fuzz ${name})
+    target_link_libraries(${name} PRIVATE passerelle demo taches liaison common servo safety robot)
+    target_compile_options(${name} PRIVATE ${STRICT_WARNINGS})
+endfunction()
+
+add_fuzz(fuzz_liaison 20000)
+add_fuzz(fuzz_commandes 2000)
+add_fuzz(fuzz_bluetooth 20000)
+add_fuzz(fuzz_servos 20000)
