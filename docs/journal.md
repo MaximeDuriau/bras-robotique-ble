@@ -205,4 +205,8 @@ Une entrée par séance : ce qui a été fait, les problèmes rencontrés et leu
   - Mouvement d'essai : 30° au plus, environ 18°/s, couple limité à 30 %, refusé hors de 6 à 8 V. Le couple est coupé à la fin, et la coupure est relue.
   - Les trames échangées sont gardées dans `trames.log`, pour vérifier la doc 07 avec un vrai servo.
   - 33 bugs injectés : 27 détectés, puis tous après l'ajout de tests.
+- **Enregistrement et courbes** (02/01/2027) : bouton « Enregistrer » dans l'interface, puis `tools/plot` trace les angles et les mesures, et donne l'écart au trajet prévu et la synchronisation des articulations (EF-03).
+  - Le bras n'envoie pas sa consigne : le trajet prévu est recalculé sur le PC avec le profil du firmware. L'instant du départ est ajusté à 50 ms près, donc un retard plus court ne se voit pas.
+  - Essayé avec le bras simulé de l'interface : mesure et trajet prévu superposés à 0,1° près. Reste à essayer avec les deux cartes.
+  - 26 bugs injectés, tous détectés après le renfort de trois tests.
 - **Suite** : commander le reste de l'étape 1 (2 × STS3215M 1:345 7,4 V, carte d'adaptation, arrêt d'urgence, analyseur logique).

@@ -11,6 +11,7 @@ import { cinematiqueDirecte, cinematiqueInverse, dansButees, dureeMinimale, dure
 import { SimulateurBras } from './simulateur.js';
 import { TransportBle, NonAutorise } from './ble.js';
 import { Vue3D } from './vue3d.js';
+import { Enregistreur } from './enregistreur.js';
 
 const $ = (id) => document.getElementById(id);
 const creer = (balise, proprietes = {}, ...enfants) => {
@@ -70,16 +71,21 @@ function confirmer(titre, texte, oui) {
 
 // --- Envoi des commandes -----------------------------------------------------------
 
-/** Code et envoie une commande. Les octets partis sont dans l'infobulle du journal. */
-async function commander(nom, fabriquer, description, options) {
+/**
+ * Code et envoie une commande. Les octets partis sont dans l'infobulle du journal.
+ * trajet : ce que le bras devrait faire, pour l'enregistrement.
+ */
+async function commander(nom, fabriquer, description, options, trajet) {
   if (!transport) return false;
   try {
     const octets = fabriquer();
+    enregistreur?.ordre(description, trajet); // avant l'envoi : en Bluetooth, le bras part avant la réponse
     await transport.ecrire(nom, octets, options);
     journal(description).title = `Octets envoyés : ${P.enHexa(octets)}`;
     return true;
   } catch (e) {
     journal(`${description} : ${e.message}`, true);
+    enregistreur?.ordre(`${description} : échec de l'envoi`);
     return false;
   }
 }
@@ -168,6 +174,7 @@ function sansPresence(version) {
 function surDeconnexion(ancien) {
   if (ancien !== transport) return;
   arreterJog();
+  arreterEnregistrement('connexion coupée');
   const voulue = ancien.voulue;
   transport = null;
   mesure = null;
@@ -255,6 +262,10 @@ function recevoirArticulaire(t) {
   }
 
   const { pose } = cinematiqueDirecte(t.angles);
+  if (enregistreur) {
+    const fin = enregistreur.articulaire(t, pose);
+    if (fin) arreterEnregistrement(fin);
+  }
   for (const cle of ['x', 'y', 'z']) $(`m-${cle}`).textContent = nombre(pose[cle]);
   for (const cle of ['tangage', 'roulis']) $(`m-${cle}`).textContent = nombre(pose[cle], 1);
   t.angles.forEach((angle, i) => {
@@ -271,6 +282,7 @@ function recevoirArticulaire(t) {
 }
 
 function recevoirPose(p) {
+  enregistreur?.pose(p);
   const valeurs = [p.tensionMv / 1000, p.courantMa / 1000, p.temperatureMax, p.chargeMax];
   mesures.forEach((m, i) => ajouterMesure(m, valeurs[i]));
   mesures[3].titre.textContent = p.chargeMax ? `Charge, servo ${p.servoChargeMax}` : 'Charge';
@@ -280,12 +292,39 @@ function recevoirPose(p) {
 function recevoirPasserelle(code) {
   const messages = ['Liaison entre les deux cartes rétablie', 'La RA4E2 ne répond plus', 'La RA4E2 vient de redémarrer',
     'Une commande est restée sans réponse'];
+  if (code === 2) arreterEnregistrement('la RA4E2 a redémarré');
   if (code !== passerelle) journal(messages[code] ?? `Passerelle : code ${code}`, code !== 0);
   passerelle = code;
   majDisponibilite();
 }
 
 const nomsDefauts = (bits) => NOMS_DEFAUTS.filter((_, i) => bits & (1 << i)).join(', ');
+
+// --- Enregistrement --------------------------------------------------------------------
+
+let enregistreur = null;
+
+function arreterEnregistrement(raison) {
+  if (!enregistreur) return;
+  const e = enregistreur;
+  enregistreur = null;
+  majDisponibilite();
+  if (!e.lignes.length) {
+    journal('Enregistrement vide, rien à garder', true);
+    return;
+  }
+  const url = URL.createObjectURL(new Blob([e.csv()], { type: 'text/csv' }));
+  creer('a', { href: url, download: e.nomFichier }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  journal(`Enregistrement gardé dans Téléchargements : ${e.nomFichier}${raison ? ` (arrêté : ${raison})` : ''}`, Boolean(raison));
+}
+
+$('btn-enregistrer').addEventListener('click', () => {
+  if (enregistreur) { arreterEnregistrement(); return; }
+  enregistreur = new Enregistreur(transport instanceof SimulateurBras ? 'simulation' : transport.nom, NOMS_ETATS);
+  journal('Enregistrement commencé');
+  majDisponibilite();
+});
 
 // --- État général : barre du haut, bandeau, boutons disponibles --------------------
 
@@ -315,6 +354,9 @@ function majDisponibilite() {
   texte('etat-detail', detail);
 
   $('btn-stop').disabled = !connecte;
+  $('btn-enregistrer').disabled = !enregistreur && (!connecte || sansNouvelles);
+  $('btn-enregistrer').classList.toggle('actif', enregistreur !== null);
+  texte('btn-enregistrer', enregistreur ? `Arrêter et garder (${Math.floor(enregistreur.t / 1000)} s)` : 'Enregistrer');
   const relache = e === ETAT.RELACHE;
   texte('btn-couple', relache ? 'Activer le couple' : 'Relâcher le couple');
   $('btn-couple').disabled = !connecte || sansNouvelles || !(relache || e === ETAT.MAINTIEN);
@@ -589,10 +631,11 @@ function aller() {
   if (!trajetPossible || t === null) return;
   const duree = dureeEnvoyee(t);
   const { x, y, z } = poseEnvoyee();
+  const trajet = { type: enLigne() ? 'ligne' : 'articulaire', angles: cible.q, pose: cible.pose, dureeMs: duree || t * 1000 };
   if (enLigne()) {
-    commander('mvtCartesien', () => P.encoderCiblePose(poseEnvoyee(), duree, true), `Ligne droite vers x ${x}, y ${y}, z ${z} mm`);
+    commander('mvtCartesien', () => P.encoderCiblePose(poseEnvoyee(), duree, true), `Ligne droite vers x ${x}, y ${y}, z ${z} mm`, undefined, { ...trajet, pose: poseEnvoyee() });
   } else {
-    commander('mvtArticulaire', () => P.encoderCibleArticulaire(cible.q, duree), `Aller à x ${x}, y ${y}, z ${z} mm`);
+    commander('mvtArticulaire', () => P.encoderCibleArticulaire(cible.q, duree), `Aller à x ${x}, y ${y}, z ${z} mm`, undefined, trajet);
   }
 }
 
@@ -646,7 +689,14 @@ const activerCouple = () => commander('mode', () => P.encoderMode(2), 'Activer l
 const acquitter = () => commander('commande', () => P.encoderCommande(COMMANDE.ACQUITTER), 'Acquitter le défaut');
 
 $('btn-stop').addEventListener('click', stop);
-$('btn-home').addEventListener('click', () => commander('commande', () => P.encoderCommande(COMMANDE.HOME), 'Retour à la position de repos'));
+$('btn-home').addEventListener('click', () => {
+  // Le bras calcule lui-même la durée, la plus courte possible.
+  const trajet = mesure && {
+    type: 'articulaire', angles: POSITION_REPOS, pose: cinematiqueDirecte(POSITION_REPOS).pose,
+    dureeMs: dureeMinimale(mesure.angles, POSITION_REPOS, params) * 1000,
+  };
+  commander('commande', () => P.encoderCommande(COMMANDE.HOME), 'Retour à la position de repos', undefined, trajet);
+});
 $('btn-couple').addEventListener('click', async () => {
   if (mesure?.etat === ETAT.RELACHE) { activerCouple(); return; }
   if (await confirmer('Relâcher le couple ?', 'Le vrai bras va retomber. Tiens-le avant de continuer.', 'Relâcher')) {

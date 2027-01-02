@@ -106,6 +106,7 @@ Tests unitaires **sur PC** du code indépendant du matériel (`firmware/common/`
 - **À chaque push** (EL-05), GitHub lance [`tests.yml`](../.github/workflows/tests.yml), en cinq tâches :
   - **Firmwares** : compilation pour les deux cartes, avertissements traités en erreurs ([`firmware/CMakeLists.txt`](../firmware/CMakeLists.txt)) ;
   - **Tests unitaires** sous Linux, avec les sanitizers : un accès mémoire faux ou un comportement indéfini du C fait échouer le test ;
+  - aussi les tests des outils du PC (`tools/servo-setup`, `tools/plot`) et de l'enregistrement de l'interface (`node --test tests/interface/enregistreur.test.mjs`) ;
   - **Fuzzing** : une minute de recherche par libFuzzer ([ci-dessous](#fuzzing)) ;
   - **Couverture**, avec le tableau par fichier dans le résumé de la tâche ;
   - **Analyse statique** : cppcheck sur le code sans matériel, et syntaxe de l'interface web.

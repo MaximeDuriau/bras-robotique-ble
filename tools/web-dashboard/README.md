@@ -17,6 +17,8 @@ Sans le lanceur (autre système, Android) : `python -m http.server 8790 --bind 1
 | **Programmes** | Enregistrer et relire les 4 séquences du bras ; garder des positions sur le PC |
 | **Réglages** | Vitesses et seuils du bras, versions des cartes, incidents simulés |
 
+**Enregistrer**, sous la vue 3D, garde les angles et les mesures dans un fichier CSV (Téléchargements), 10 minutes au plus. Il s'arrête et se garde tout seul si la connexion est coupée, mais **fermer la fenêtre le perd**.
+
 `STOP`, ou la touche **Échap**, ralentit le bras puis le tient en position. ⚠ Ce n'est pas un arrêt d'urgence : seul le bouton qui coupe l'alimentation l'est.
 
 ## Organisation
@@ -30,6 +32,7 @@ Sans le lanceur (autre système, Android) : `python -m http.server 8790 --bind 1
 | `cinematique.js` | Cinématique directe et inverse, durées minimales des trajets (doc 08), mêmes formules que le firmware |
 | `simulateur.js` | Simulateur du contrôleur : machine à états, validation des commandes, trajectoires, homme mort, télémétrie |
 | `ble.js` | Connexion Web Bluetooth au vrai bras, avec une file pour ne jamais lancer deux opérations GATT à la fois ; STOP annule ce qui y attend |
+| `enregistreur.js` | Enregistrement des mesures en CSV, tracées par [`tools/plot`](../plot/README.md) |
 | `minuteur.js` | Minuteur du signal « je suis là », dans un worker pour ne pas ralentir quand la fenêtre est réduite |
 | `vue3d.js` | Le bras, le bras visé, la trace, la poignée et la caméra |
 | `rendu.js` | Dessin 3D en WebGL2, sans dépendance |
